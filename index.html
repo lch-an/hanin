@@ -700,7 +700,7 @@ const CAT_ALIAS = { '人情': '禮金紅包' };
 const normTx = (t) => (CAT_ALIAS[t.category] ? { ...t, category: CAT_ALIAS[t.category] } : t);
 const status = (t) => { const b = $('#status'); b.hidden = !t; b.textContent = t || ''; };
 
-const APP_VER = 'v50';
+const APP_VER = 'v51';
 const S = { homeView: (() => { try { return localStorage.getItem('homeView') || 'list'; } catch { return 'list'; } })(), homeDay: null, openDays: new Set(), assetTab: (() => { try { return localStorage.getItem('assetTab') || 'all'; } catch { return 'all'; } })(), db: null, accounts: [], txMonth: new Map(), txRecent: new Map(), settings: { budget: 20000, salary: 0, saveRate: 20, fixed: 0, usdRate: 32.6, subs: [] }, month: monthOf(todayStr()), selDay: null, unsubMonth: null, unsubRecent: null, recentFrom: null, loaded: false, closed: new Set() };
 try { JSON.parse(localStorage.getItem('closedGroups') || '[]').forEach(g => S.closed.add(g)); } catch {}
 
@@ -2881,22 +2881,19 @@ const randToken = () => { const b = crypto.getRandomValues(new Uint8Array(24)); 
 const sha256hex = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))).map(x => x.toString(16).padStart(2, '0')).join('');
 const copyBtn = (v, label = '複製') => el('button', { class: 'x', type: 'button', text: label, onclick: async () => { try { await navigator.clipboard.writeText(v); toast('已複製'); } catch { toast('複製失敗，請長按選取'); } } });
 const quickSteps = (open) => {
-  const li = (t, ...sub) => el('li', { style: 'margin:6px 0' }, t, sub.length ? el('ul', { style: 'margin:4px 0 0;padding-left:1.1em' }, ...sub.map(x => el('li', { text: x }))) : '');
-  return el('details', { class: 'pnote', open: !!open }, el('summary', {}, el('b', { text: 'iPhone 捷徑設定教學（約 5 分鐘）' })),
-    el('div', { class: 'small muted', style: 'margin:6px 0', text: '需要 iOS 17 以上。中途切回 han in 複製東西沒關係，會自動回到這裡。' }),
-    el('ol', { class: 'small', style: 'margin:0;padding-left:1.3em' },
-      li('打開「捷徑」App →「資料庫」→「自動化」→ 點下面的「＋」，會打開一個新捷徑。'),
-      li('在下方搜尋框輸入「錢包」，往下滑到「自動化操作」那一區，點「錢包」那一項（感應卡片時）加入。', '在「感應〔任何卡片〕時」點「任何卡片」，選你會用 Apple Pay 刷的卡（可以全選）', '「自動化操作」保持開啟、「通知」可以關掉', '舊版 iOS（17、18）是：「自動化」→ 右上角「＋」→「錢包」→ 選卡 →「立即執行」→「下一步」→「新增空白自動化」'),
-      li('再到搜尋框輸入「URL」，點「取得 URL 內容」加入（要排在錢包那張卡片下面）。'),
-      li('回 han in 按「複製網址」，再回捷徑點動作裡藍色的「URL」，貼上。（網址裡已經包含 apikey，不用加標頭）'),
-      li('點動作右邊的「＞」展開更多選項：', '「方法」從 GET 改成 POST'),
-      li('「要求本文」選「JSON」，點「新增新欄位」→「文字」，共新增 4 個：',
-        '鍵 token：回 han in 按「複製 token」，貼到文字',
-        '鍵 amount：點文字欄 → 鍵盤上方選「捷徑輸入」→ 再點一下藍色的「捷徑輸入」→「類型」從「文字」改成「交易」→ 選「數量」',
-        '鍵 merchant：一樣選「捷徑輸入」→ 類型改「交易」→ 選「商家」',
-        '鍵 card：一樣選「捷徑輸入」→ 類型改「交易」→ 選「卡片或票證」（找不到這個選項就整欄刪掉，app 會記到下面設定的預設卡）'),
-      li('點右上角「完成」。到店裡用 Apple Pay 刷一次，再打開 han in，會跳出「Apple Pay 自動記了 1 筆」。')),
-    el('div', { class: 'small muted', style: 'margin-top:6px', text: 'iOS 把 Apple Pay 的金額叫「數量」。最上面如果多出一張「從…接收」的卡片，不用改它。' }));
+  const step = (n, title, ...body) => el('div', { style: 'margin:12px 0' }, el('b', { text: `${n}. ${title}` }), ...body.map(x => typeof x === 'string' ? el('div', { class: 'small', style: 'margin-top:3px', text: x }) : x));
+  const cell = 'padding:6px 8px;border-bottom:.5px solid var(--line)';
+  const table = (rows) => el('div', { style: 'margin-top:6px;border:.5px solid var(--line);border-radius:10px;overflow:hidden;font-size:13px' },
+    el('div', { style: 'display:grid;grid-template-columns:40% 60%;background:var(--soft);font-weight:600' }, el('div', { style: cell, text: '左邊「鍵值」打' }), el('div', { style: cell, text: '右邊放' })),
+    ...rows.map(([k, v]) => el('div', { style: 'display:grid;grid-template-columns:40% 60%' }, el('div', { style: cell + ';font-family:ui-monospace,Menlo,monospace', text: k }), el('div', { style: cell, text: v }))));
+  return el('details', { class: 'pnote', open: !!open }, el('summary', {}, el('b', { text: 'iPhone 捷徑設定教學' })),
+    step(1, '新增自動化', '捷徑 App →「資料庫」→「自動化」→ 下面的「＋」。', '搜尋「錢包」，往下滑到「自動化操作」那區點「錢包」。最上面出現「感應 任何卡片 時」，點「任何卡片」選你的卡。'),
+    step(2, '加入「取得 URL 內容」', '搜尋「URL」，點「取得 URL 內容」，它會排在「感應…時」下面。', '點藍色的網址欄 → 回 han in 按上面的「複製網址」→ 回來貼上。'),
+    step(3, '展開設定', '點網址後面的「⌄」。「方式」改成 POST。「標題」不用加（網址裡已經有 apikey）。'),
+    step(4, '要求內文選「JSON」，按「加入新欄位」→「文字」加 4 列', '每一列左邊灰色的「鍵值」是名稱，右邊是內容：',
+      table([['token', '回 han in 按「複製 token」貼上（一長串亂碼）'], ['amount', '點右邊 → 選「捷徑輸入」→ 再點它 →「類型」改「交易」→ 選「數量」'], ['merchant', '同上，最後選「商家」'], ['card', '同上，最後選「卡片或票卡」']])),
+    step(5, '存檔', '按左上角返回就存好了。之後用 Apple Pay 刷一次，打開 han in 會跳出「Apple Pay 自動記了 1 筆」。'),
+    el('div', { class: 'small muted', text: '在捷徑裡按 ▶ 試跑沒有用，因為那時沒有刷卡資料；要實際刷一次才算數。' }));
 };
 const QUICK_FLAG = 'hanin.quickSetup';
 const quickFlag = (v) => { try { if (v === undefined) return localStorage.getItem(QUICK_FLAG) === '1'; if (v) localStorage.setItem(QUICK_FLAG, '1'); else localStorage.removeItem(QUICK_FLAG); } catch { return false; } };
