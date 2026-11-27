@@ -700,7 +700,7 @@ const CAT_ALIAS = { '人情': '禮金紅包' };
 const normTx = (t) => (CAT_ALIAS[t.category] ? { ...t, category: CAT_ALIAS[t.category] } : t);
 const status = (t) => { const b = $('#status'); b.hidden = !t; b.textContent = t || ''; };
 
-const APP_VER = 'v48';
+const APP_VER = 'v49';
 const S = { homeView: (() => { try { return localStorage.getItem('homeView') || 'list'; } catch { return 'list'; } })(), homeDay: null, openDays: new Set(), assetTab: (() => { try { return localStorage.getItem('assetTab') || 'all'; } catch { return 'all'; } })(), db: null, accounts: [], txMonth: new Map(), txRecent: new Map(), settings: { budget: 20000, salary: 0, saveRate: 20, fixed: 0, usdRate: 32.6, subs: [] }, month: monthOf(todayStr()), selDay: null, unsubMonth: null, unsubRecent: null, recentFrom: null, loaded: false, closed: new Set() };
 try { JSON.parse(localStorage.getItem('closedGroups') || '[]').forEach(g => S.closed.add(g)); } catch {}
 
@@ -2885,9 +2885,9 @@ const quickSteps = (open) => {
   return el('details', { class: 'pnote', open: !!open }, el('summary', {}, el('b', { text: 'iPhone 捷徑設定教學（約 5 分鐘）' })),
     el('div', { class: 'small muted', style: 'margin:6px 0', text: '需要 iOS 17 以上。下面的「網址」「apikey」「token」三個值，在這頁按「複製」再到捷徑裡貼上。' }),
     el('ol', { class: 'small', style: 'margin:0;padding-left:1.3em' },
-      li('打開「捷徑」App → 點最下面的「自動化」→ 點右上角「＋」→ 往下滑找到「錢包」點進去。'),
-      li('設定觸發條件：', '「卡片」選你會用 Apple Pay 刷的卡（可以全選）', '「類別」維持全選', '下面選「立即執行」（不要選「執行前先確認」）', '點右上角「下一步」→ 選「新增空白自動化」'),
-      li('在下方搜尋框輸入「URL」，點「取得 URL 內容」加入。'),
+      li('打開「捷徑」App →「資料庫」→「自動化」→ 點下面的「＋」，會打開一個新捷徑。'),
+      li('在下方搜尋框輸入「錢包」，往下滑到「自動化操作」那一區，點「錢包」那一項（感應卡片時）加入。', '在「感應〔任何卡片〕時」點「任何卡片」，選你會用 Apple Pay 刷的卡（可以全選）', '「自動化操作」保持開啟、「通知」可以關掉', '舊版 iOS（17、18）是：「自動化」→ 右上角「＋」→「錢包」→ 選卡 →「立即執行」→「下一步」→「新增空白自動化」'),
+      li('再到搜尋框輸入「URL」，點「取得 URL 內容」加入（要排在錢包那張卡片下面）。'),
       li('點動作裡藍色的「URL」，貼上「網址」。'),
       li('點動作右邊的「＞」展開更多選項：', '「方法」從 GET 改成 POST'),
       li('「標頭」點「新增新標頭」兩次：', '第 1 個：鍵 填 apikey，文字 貼上「apikey」', '第 2 個：鍵 填 Content-Type，文字 填 application/json'),
