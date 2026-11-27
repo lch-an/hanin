@@ -229,29 +229,6 @@ window.HanCloud = (() => {
     },
     async saveCard(card, rules) { const { data, error } = await sb.rpc('admin_save_card', { card, rules }); if (error) throw new Error(error.message); return data; },
     async deleteCard(id) { const { error } = await sb.rpc('admin_delete_card', { card_id: id }); if (error) throw new Error(error.message); },
-    // 一鍵更新：逐張重查。未核對的卡直接更新；核對過的卡有變動就放進待確認
-    async refreshCard(cardId) {
-      const { data, error } = await sb.functions.invoke('card-lookup', { body: { mode: 'refresh', card_id: cardId } });
-      if (error) {
-        let msg = '更新失敗';
-        try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch {}
-        if (error.context && [504, 546].includes(error.context.status)) msg = 'AI 回應太久';
-        const e = new Error(msg); e.status = error.context && error.context.status; throw e;
-      }
-      return data.result;
-    },
-    // 用 Google Gemini 上網查卡片權益（只送卡名與銀行名），回傳草稿給管理員核對
-    async lookupCard(name, bank) {
-      const { data, error } = await sb.functions.invoke('card-lookup', { body: { mode: 'draft', name, bank } });
-      if (error) {
-        let msg = 'AI 搜尋失敗，請稍後再試';
-        try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch {}
-        if (error.context && [504, 546].includes(error.context.status)) msg = 'AI 回應太久被系統中斷，請再試一次';
-        if (/Failed to send|not found|404/i.test(String(error.message)) && msg.startsWith('AI 搜尋失敗')) msg = 'AI 搜尋還沒開通：請先在 Supabase 部署 card-lookup 函式';
-        throw new Error(msg);
-      }
-      return data.result;
-    },
   };
 
   // ---------- 三餐提醒（Web Push）----------
@@ -277,17 +254,6 @@ window.HanCloud = (() => {
 
   // AI 功能（保單截圖、回饋自動更新）要在 config.js 設 ai: true 才會出現
   const aiEnabled = !!cfg.ai;
-  // 任何登入的使用者：清單裡沒有的卡讓 AI 查（已經有人查過就直接用資料庫的紀錄）
-  async function lookupCard(name, bankId) {
-    const { data, error } = await sb.functions.invoke('card-lookup', { body: { mode: 'add', name, bank_id: bankId } });
-    if (error) {
-      let msg = 'AI 查詢失敗，請稍後再試';
-      try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch {}
-        if (error.context && [504, 546].includes(error.context.status)) msg = 'AI 回應太久被系統中斷，請再試一次';
-      throw new Error(msg);
-    }
-    return data.result;
-  }
   // 查股價（台股代號如 0056，美股如 AAPL）；fx=true 時一併回傳美元匯率
   async function stockQuote(symbols, fx) {
     const { data, error } = await sb.functions.invoke('stock-quote', { body: { symbols, fx: !!fx } });
@@ -298,5 +264,5 @@ window.HanCloud = (() => {
     }
     return data;
   }
-  return { sb, auth, openDB, loadCatalog, analyzePolicy, lookupCard, stockQuote, admin, isNative, aiEnabled, push };
+  return { sb, auth, openDB, loadCatalog, analyzePolicy, stockQuote, admin, isNative, aiEnabled, push };
 })();

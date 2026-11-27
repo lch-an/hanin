@@ -584,10 +584,6 @@ nav.tabs .gdragging .glens{background:var(--glass-fill);box-shadow:inset 0 1px 0
   <!-- 管理員：回饋資料 -->
   <section id="v-admin" hidden>
     <div class="top"><h1>回饋資料管理</h1><a class="x" href="#me">返回</a></div>
-    <div class="card" id="admBulk"><h2>一鍵匯入與更新 <small>用 AI 整理，所有使用者共用</small></h2>
-      <div class="small muted" style="margin-bottom:8px">AI 免費版每分鐘最多查 10 張，所以會一張一張慢慢查（約 7 秒一張），期間請不要關掉 App。「匯入熱門卡」會把台灣常用的信用卡加進資料庫（已經有的會略過，不花額度）。「更新全部」會逐張重查所有卡片（包含你自己新增的）：還沒核對過的卡直接換成新資料；你核對過的卡有變動時，會放進下方「待確認的變動」，按核准才上線。AI 依既有知識整理、未上網查證，不保證完全正確。</div>
-      <div class="grid2"><button class="btn ghost" id="admSeed" type="button">匯入熱門卡</button><button class="btn" id="admRefresh" type="button">更新全部</button></div>
-      <div id="admProg" class="small" style="margin-top:8px" hidden></div></div>
     <div class="card"><h2>卡片與回饋 <small>手動新增或修改，存檔後所有使用者馬上看得到</small></h2>
       <div class="grid2" style="margin-bottom:8px"><select class="t" id="cmBank"></select><button class="btn" id="cmAdd" type="button">新增卡片</button></div>
       <div id="cmList"></div></div>
@@ -701,7 +697,7 @@ const CAT_ALIAS = { '人情': '禮金紅包' };
 const normTx = (t) => (CAT_ALIAS[t.category] ? { ...t, category: CAT_ALIAS[t.category] } : t);
 const status = (t) => { const b = $('#status'); b.hidden = !t; b.textContent = t || ''; };
 
-const APP_VER = 'v45';
+const APP_VER = 'v46';
 const S = { homeView: (() => { try { return localStorage.getItem('homeView') || 'list'; } catch { return 'list'; } })(), homeDay: null, openDays: new Set(), assetTab: (() => { try { return localStorage.getItem('assetTab') || 'all'; } catch { return 'all'; } })(), db: null, accounts: [], txMonth: new Map(), txRecent: new Map(), settings: { budget: 20000, salary: 0, saveRate: 20, fixed: 0, usdRate: 32.6, subs: [] }, month: monthOf(todayStr()), selDay: null, unsubMonth: null, unsubRecent: null, recentFrom: null, loaded: false, closed: new Set() };
 try { JSON.parse(localStorage.getItem('closedGroups') || '[]').forEach(g => S.closed.add(g)); } catch {}
 
@@ -1603,7 +1599,7 @@ function openCardBrowser() {
         el('div', { class: 'n' }, el('div', { text: c.name }), el('div', { class: 'small muted', style: 'font-weight:400', text: bankName(c.bank_id) + (c.verified === false ? '・AI 查詢，未核對' : '') })),
         el('div', { class: 'small muted', text: '最高' }), el('div', { class: 'amt num', text: pctTxt(top) }));
       })()];
-    }) : el('div', { class: 'small muted', text: '找不到。可以在新增信用卡帳戶時讓 AI 查。' }));
+    }) : el('div', { class: 'small muted', text: '找不到這張卡。' }));
   };
   q.addEventListener('input', draw);
   put(box, el('div', { class: 'sb' }, el('b', { text: `信用卡回饋（共 ${CARDS.list.length} 張）` }), el('button', { class: 'x', type: 'button', text: '關閉', onclick: close })), el('div', { style: 'margin:8px 0' }, q), list);
@@ -2335,33 +2331,8 @@ function cardPicker(cur, curPlan) {
   fillPlan();
   bank.addEventListener('change', () => { fill(); fillPlan(); });
   card.addEventListener('change', fillPlan);
-  // 清單裡沒有？讓 AI 查（用站方的免費額度；已經有人查過的卡直接用資料庫的紀錄）
-  const q = el('input', { class: 't', placeholder: '輸入卡名，例如 CUBE卡' });
-  const msg = el('div', { class: 'small', style: 'min-height:1.2em;margin-top:4px' });
-  const picks = el('div', { class: 'accs', style: 'margin-top:4px' });
-  const choose = (c) => { if (!CARDS.byId.has(c.id)) { CARDS.list.push(c); CARDS.byId.set(c.id, c); } bank.value = c.bank_id; fill(); card.value = c.id; fillPlan(); };
-  const go = el('button', { class: 'btn', type: 'button', text: 'AI 查詢', onclick: async () => {
-    const name = q.value.trim(); picks.replaceChildren(); msg.style.color = '';
-    if (!bank.value) { msg.textContent = '先選擇銀行'; return; }
-    if (name.length < 2) { msg.textContent = '請輸入卡名'; return; }
-    go.disabled = true; go.textContent = '查詢中…'; msg.textContent = '先找資料庫，沒有的話請 AI 整理，約 10～30 秒';
-    try {
-      const r = await HanCloud.lookupCard(name, bank.value);
-      if (r.status === 'choose') { msg.textContent = '資料庫裡有幾張相近的卡，選一張：'; picks.replaceChildren(...r.cards.map(c => el('button', { type: 'button', text: c.name, onclick: () => { const full = CARDS.byId.get(c.id); if (full) choose(full); picks.replaceChildren(); msg.textContent = '已選好'; } }))); return; }
-      if (r.status === 'notfound') { msg.style.color = 'var(--exp)'; msg.textContent = r.cached ? '這張卡最近查過但找不到資料，換個名稱試試（例如加上銀行名）' : '找不到這張卡的回饋資料，換個名稱試試'; return; }
-      choose(r.card);
-      const n = (r.card.card_rewards || []).length;
-      msg.style.color = 'var(--warn)';
-      msg.textContent = (r.status === 'exists' ? `資料庫已經有「${r.card.name}」，已幫你選好（不用再查）。` : `已查到「${r.card.name}」共 ${n} 條回饋並幫你選好。`) + (r.card.verified === false ? '這筆資料由 AI 查詢，' + (r.disclaimer || 'AI 辨識不保證完全正確，請對照銀行官網。') : '');
-    } catch (e) { msg.style.color = 'var(--exp)'; msg.textContent = e.message || String(e); }
-    finally { go.disabled = false; go.textContent = 'AI 查詢'; }
-  } });
-  const ai = el('details', { class: 'aibox', style: 'margin-top:6px' },
-    el('summary', { class: 'small', text: '清單裡沒有我的卡？讓 AI 查' }),
-    el('div', { class: 'small muted', style: 'margin:4px 0 6px', text: '先選銀行再輸入卡名。已經有人查過的卡會直接使用，不用重查。AI 依既有知識整理、未上網查證，不保證完全正確，請對照銀行官網。' }),
-    el('div', { class: 'flex' }, q, go), picks, msg);
   const info = el('button', { class: 'x', type: 'button', style: 'margin-top:4px', text: '看這張卡的回饋規則', onclick: () => { const c = CARDS.byId.get(card.value); if (c) openCardInfo(c); else toast('先選一張卡'); } });
-  return { node: el('div', {}, el('div', { class: 'grid2', style: 'margin:0' }, bank, card), info, planRow, ai), value: () => card.value, plan: () => (planRow.hidden ? '' : plan.value) };
+  return { node: el('div', {}, el('div', { class: 'grid2', style: 'margin:0' }, bank, card), info, planRow), value: () => card.value, plan: () => (planRow.hidden ? '' : plan.value) };
 }
 // 有方案的卡（例如 CUBE）：選卡之後問現在是哪個方案；同一天已經記過的方案自動帶入（每天只能切一次）
 function cardPlansFor(accId) {
@@ -2480,57 +2451,6 @@ function showPolicy(r, close) {
 }
 
 // ===== 管理員：審核回饋變動 =====
-// ===== 一鍵匯入熱門卡、一鍵更新全部 =====
-// 台灣常用的信用卡（銀行代碼、卡名）；AI 查不到的卡不會加入
-const POPULAR_CARDS = [
-  ['cathay', 'CUBE卡'], ['cathay', '蝦皮購物聯名卡'],
-  ['taishin', 'Richart卡'], ['taishin', '新光三越聯名卡'],
-  ['esun', 'Unicard'], ['esun', 'U Bear卡'], ['esun', 'Pi拍錢包信用卡'], ['esun', '熊本熊卡'],
-  ['ctbc', 'uniopen聯名卡'], ['ctbc', 'LINE Pay卡'], ['ctbc', '中華航空聯名卡'], ['ctbc', 'ALL ME卡'],
-  ['sinopac', 'DAWAY卡'], ['sinopac', 'DAWHO現金回饋卡'], ['sinopac', 'SPORT卡'], ['sinopac', '幣倍卡'], ['sinopac', '現金回饋JCB卡'],
-  ['hsbc', '現金回饋御璽卡'], ['hsbc', '匯鑽卡'], ['hsbc', '旅人無限卡'], ['hsbc', 'Live+現金回饋卡'],
-  ['ubot', '吉鶴卡'], ['ubot', '賴點卡'], ['ubot', '綠卡'], ['ubot', 'LINE Bank聯名卡'],
-  ['fubon', 'J卡'], ['fubon', 'Costco聯名卡'], ['fubon', 'momo卡'],
-  ['dbs', 'eco永續卡'], ['firstbank', 'iLEO卡'], ['firstbank', 'LIVINGGREEN綠活卡'],
-  ['hncb', 'i網購生活卡'], ['hncb', 'SnY卡'], ['feib', '樂家+卡'],
-];
-let bulkBusy = false;
-async function runBulk(kind) {
-  if (bulkBusy) return; bulkBusy = true;
-  const prog = $('#admProg'), btns = [$('#admSeed'), $('#admRefresh')];
-  btns.forEach(b => b.disabled = true); prog.hidden = false;
-  const cnt = { added: 0, exists: 0, notfound: 0, updated: 0, same: 0, pending: 0, fail: 0 };
-  const jobs = kind === 'seed' ? POPULAR_CARDS.map(([bank, name]) => ({ label: name, run: () => HanCloud.lookupCard(name, bank) }))
-    : (await loadCards().then(() => CARDS.list)).map(c => ({ label: c.name, run: () => HanCloud.admin.refreshCard(c.id) }));
-  let done = 0, stop = '';
-  const show = (cur) => {
-    const parts = kind === 'seed' ? [`新增 ${cnt.added}`, `已經有 ${cnt.exists}`, `查不到 ${cnt.notfound}`] : [`已更新 ${cnt.updated}`, `沒變 ${cnt.same}`, `待確認 ${cnt.pending}`, `查不到 ${cnt.notfound}`];
-    if (cnt.fail) parts.push(`失敗 ${cnt.fail}`);
-    put(prog, el('div', { class: 'sb' }, el('b', { text: `${kind === 'seed' ? '匯入' : '更新'}中 ${done}/${jobs.length}` }), el('span', { class: 'muted', text: cur || '' })),
-      el('div', { style: 'height:6px;border-radius:3px;background:var(--soft);margin:6px 0;overflow:hidden' }, el('div', { style: `height:100%;width:${jobs.length ? done / jobs.length * 100 : 100}%;background:var(--accent);transition:width .3s` })),
-      el('div', { class: 'muted', text: parts.join('・') }));
-  };
-  show('');
-  // Gemini 免費版每分鐘最多 10 次：一張一張查，每張間隔約 7 秒；碰到每分鐘上限就等一下再試，不會整批停掉
-  const GAP = window.__BULK_GAP ?? 7000, sleep = (ms) => new Promise(r => setTimeout(r, ms));
-  for (const j of jobs) {
-    if (stop) break;
-    const t0 = Date.now(); show(j.label);
-    for (let tries = 0; ; tries++) {
-      try { const r = await j.run(); const k = r.status === 'choose' ? 'exists' : r.status; cnt[k] = (cnt[k] || 0) + 1; break; }
-      catch (e) {
-        const m = e.message || '';
-        if (/忙線|太慢|太久/.test(m) && tries < 2) { show(j.label + '（AI 忙線，等一下自動重試）'); await sleep(window.__BULK_GAP === 0 ? 0 : 30000); continue; }
-        cnt.fail++; if (/今天|明天/.test(m)) stop = m; break;
-      }
-    }
-    done++; show(j.label);
-    const wait = GAP - (Date.now() - t0); if (wait > 0 && done < jobs.length) await sleep(wait);
-  }
-  show(''); prog.append(el('div', { style: 'margin-top:4px', text: stop ? '已停止：' + stop : '完成。' + (cnt.pending ? '有變動的卡請到下方「待確認的變動」核准。' : '') }));
-  btns.forEach(b => b.disabled = false); bulkBusy = false;
-  await loadCards(); renderAdmin();
-}
 
 async function renderAdmin() {
   if (!S.isAdmin) return;
@@ -2749,32 +2669,6 @@ function openCardEditor(card) {
     rows.push(get); rulesBox.append(wrap);
   };
   (card && card.card_rewards && card.card_rewards.length ? card.card_rewards.slice().sort((a, b) => b.rate - a.rate) : [{}]).forEach(addRule);
-  // AI 搜尋：輸入卡名 → Gemini 上網查 → 預先填好，管理員核對後再儲存
-  const aiQ = el('input', { class: 't', id: 'aiCardQ', value: card ? card.name : '', placeholder: '輸入卡名，例如 CUBE卡、Richart卡' });
-  const aiMsg = el('div', { class: 'small', id: 'aiCardMsg', style: 'min-height:1.2em' });
-  const aiSrc = el('div', { class: 'small muted', id: 'aiCardSrc' });
-  const aiGo = el('button', { class: 'btn', type: 'button', id: 'aiCardGo', text: 'AI 搜尋', onclick: async () => {
-    const q = aiQ.value.trim(); if (q.length < 2) { aiMsg.textContent = '請輸入卡名'; return; }
-    aiGo.disabled = true; aiGo.textContent = '搜尋中…'; aiMsg.style.color = ''; aiMsg.textContent = 'AI 整理中，約 10～30 秒'; aiSrc.replaceChildren();
-    try {
-      const r = await HanCloud.admin.lookupCard(q, bankName(bank));
-      const c = r.card || {};
-      if (!c.found) { aiMsg.style.color = 'var(--exp)'; aiMsg.textContent = '找不到這張卡的回饋資料，換個名稱試試，或手動輸入'; return; }
-      if (c.name) name.value = c.name;
-      if (c.annual_fee) fee.value = c.annual_fee;
-      if (c.source_url) url.value = c.source_url;
-      rulesBox.replaceChildren(); rows.length = 0; c.rules.forEach(addRule);
-      [name, fee, url].forEach(x => x.value && x.classList.add('auto'));
-      aiMsg.style.color = 'var(--warn)';
-      aiMsg.textContent = `已帶入 ${c.rules.length} 條規則。${r.disclaimer || 'AI 辨識不保證完全正確，請對照官網確認後再儲存。'}`;
-      if (r.sources && r.sources.length) aiSrc.replaceChildren('參考來源：', ...r.sources.map((x, i) => el('a', { href: x.url, target: '_blank', rel: 'noopener', text: (i ? '、' : '') + (x.title || '來源 ' + (i + 1)) })));
-    } catch (e) { aiMsg.style.color = 'var(--exp)'; aiMsg.textContent = e.message || String(e); }
-    finally { aiGo.disabled = false; aiGo.textContent = 'AI 搜尋'; }
-  } });
-  const aiBox = el('div', { class: 'edit aibox', style: 'margin-top:8px' },
-    el('b', { style: 'font-size:14px', text: '讓 AI 幫你查' }),
-    el('div', { class: 'small muted', style: 'margin:2px 0 6px', text: '由 Google Gemini 整理這張卡的權益並預先填好。目前未連網查證，資料可能過時；AI 辨識不保證完全正確，請務必對照官網確認後再儲存。' }),
-    el('div', { class: 'flex' }, aiQ, aiGo), aiMsg, aiSrc);
   const msg = el('div', { class: 'small', style: 'color:var(--exp);min-height:1.2em' });
   const save = el('button', { class: 'btn', type: 'button', text: '儲存', onclick: async () => {
     const rules = rows.map(g => g());
@@ -2793,7 +2687,6 @@ function openCardEditor(card) {
   } }) : null;
   put(box,
     el('div', { class: 'sb' }, el('b', { text: (card ? '編輯' : '新增') + '卡片・' + bankName(bank) }), el('button', { class: 'x', type: 'button', text: '關閉', onclick: close })),
-    aiBox,
     el('div', { class: 'edit', style: 'margin-top:8px' },
       el('div', { class: 'grid2' }, name, active),
       el('div', { class: 'grid2' }, fee, url)),
@@ -3300,10 +3193,7 @@ function showAuth(on) { $('#authScreen').hidden = !on; $('#appWrap').hidden = $(
 async function start() {
   route(); window.addEventListener('hashchange', route);
   $('#fab').addEventListener('click', () => openSheet(null, view === 'ledger' && S.selDay ? S.selDay : (view === 'home' && S.homeView === 'cal' && S.homeDay ? S.homeDay : null)));
-  $('#admSeed').addEventListener('click', () => runBulk('seed'));
-  $('#admSeed').textContent = `匯入熱門卡（${POPULAR_CARDS.length} 張）`;
   $('#cardBrowse').addEventListener('click', () => { if (!CARDS.loaded) { toast('卡片資料讀取中，稍等一下'); return; } openCardBrowser(); });
-  $('#admRefresh').addEventListener('click', () => { const b = $('#admRefresh'); if (!b.classList.contains('sure')) { b.classList.add('sure'); toast('逐張重查要幾分鐘，期間不要關掉 App；再按一次開始'); setTimeout(() => b.classList.remove('sure'), 4000); return; } b.classList.remove('sure'); runBulk('refresh'); });
   $$('#homeSeg button').forEach(x => x.addEventListener('click', () => { S.homeView = x.dataset.h; try { localStorage.setItem('homeView', S.homeView); } catch {} renderHome(); }));
   try { S.homeTab = localStorage.getItem('homeTab') || 'main'; } catch {}
   const pickHome = (h) => { S.homeTab = h; try { localStorage.setItem('homeTab', h); } catch {} renderHome(); };
