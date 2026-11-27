@@ -7,7 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="han in">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#f4f2ee">
+<meta name="theme-color" content="#f4f2ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141412" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="https://aiuxplayground.com/kits/ios-26/v1/ios.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -40,7 +41,7 @@ button{font:inherit;color:inherit}
 .top{display:flex;justify-content:space-between;align-items:center;margin:2px 4px 12px}
 .top h1{font-size:20px;margin:0;font-weight:700}
 .top .m{display:flex;align-items:center;gap:4px}
-.top .m button{width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:16px;color:var(--ios-glass-label, var(--ink))}
+.top .m button{width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:16px;color:var(--ink)}
 .top .m b{font-weight:500;min-width:6.5em;text-align:center}
 
 /* hero */
@@ -98,7 +99,7 @@ details.fold>summary>span.small{margin-left:auto;text-align:right}
 /* nav */
 nav.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:calc(min(402px, 100vw) - 24px);display:flex;justify-content:center;align-items:flex-end;z-index:10;padding:4px 6px;border-radius:34px}
 nav.tabs .in{display:flex;width:100%;max-width:560px}
-nav.tabs a{flex:1;display:flex;align-items:center;justify-content:center;min-height:56px;padding:6px 2px;color:var(--ios-glass-label, var(--ink));text-decoration:none;font-size:15px;font-weight:600;border-radius:28px;margin:2px}
+nav.tabs a{flex:1;display:flex;align-items:center;justify-content:center;min-height:56px;padding:6px 2px;color:var(--ink);text-decoration:none;font-size:15px;font-weight:600;border-radius:28px;margin:2px}
 nav.tabs a.on{background:transparent}
 nav.tabs{touch-action:pan-y;user-select:none;-webkit-user-select:none}
 nav.tabs a{-webkit-user-drag:none;-webkit-touch-callout:none}
@@ -111,7 +112,7 @@ nav.tabs a,nav.tabs .fab{position:relative;z-index:1}
 .gdragging{touch-action:none}
 .gnear{color:var(--accent)!important}
 .gseg{position:relative;display:flex;border-radius:999px;padding:3px;gap:2px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
-.gseg > button,.gseg > a{position:relative;z-index:1;flex:1;border:0;background:transparent!important;box-shadow:none!important;color:var(--ios-glass-label, var(--ink));font-weight:600;padding:9px 6px;border-radius:999px;cursor:pointer;font-size:14.5px;text-align:center;text-decoration:none;white-space:nowrap;-webkit-user-drag:none}
+.gseg > button,.gseg > a{position:relative;z-index:1;flex:1;border:0;background:transparent!important;box-shadow:none!important;color:var(--ink);font-weight:600;padding:9px 6px;border-radius:999px;cursor:pointer;font-size:14.5px;text-align:center;text-decoration:none;white-space:nowrap;-webkit-user-drag:none}
 .gseg > .on{font-weight:700}
 /* 分段切換：三格同高、同色，只用鏡片標示選到的那格；鏡片和外框上下留一樣的距離 */
 .gseg > .glens{top:3px;bottom:3px}
@@ -231,7 +232,7 @@ input.t:focus,select.t:focus{border-color:var(--accent)}
 .atabs{flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
 .atabs::-webkit-scrollbar{display:none}
 .atabs > button{flex:1 0 auto;padding:9px 8px;font-size:14px}
-.aadd{flex:0 0 auto;width:44px;height:44px;border-radius:50%;border:0;font-size:20px;color:var(--ios-glass-label, var(--ink));cursor:pointer}
+.aadd{flex:0 0 auto;width:44px;height:44px;border-radius:50%;border:0;font-size:20px;color:var(--ink);cursor:pointer}
 .btabs{display:flex;align-items:flex-end;gap:2px;overflow-x:auto;scrollbar-width:none;padding:6px 6px 0;background:var(--line);border-radius:16px 16px 0 0}
 .btabs::-webkit-scrollbar{display:none}
 .btab{flex:0 0 auto;display:flex;align-items:center;gap:6px;border:0;background:transparent;color:var(--muted);padding:9px 12px 10px;border-radius:12px 12px 0 0;cursor:pointer;font-size:13.5px;font-weight:500;position:relative;max-width:11em}
@@ -342,20 +343,35 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
 body.hideamt .num:not(input),body.hideamt #hLeft{filter:blur(7px);cursor:pointer;transition:filter .2s}
 body.hideamt.peek .num:not(input),body.hideamt.peek #hLeft{filter:none}
 .t.auto,select.auto{outline:2px solid var(--inc);outline-offset:-2px}
-.noios .ios-glass,.noios .ios-glass-clear{background:color-mix(in srgb, var(--panel) 78%, transparent);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);border:1px solid color-mix(in srgb, var(--line) 70%, transparent);box-shadow:0 8px 30px rgba(0,0,0,.12)}
-.noios .ios-glass-prominent{background:var(--accent);color:#fff;border:0;box-shadow:0 6px 18px rgba(45,106,88,.35)}
+/* glass rules moved to the 液態玻璃 block below */
 .noios .ios-faceid{width:64px;height:64px;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round}
 .noios .ios-faceid__check,.noios .ios-faceid__ring{display:none}
 body{background:transparent}
 .ios-surface{width:100%;max-width:402px;margin:0 auto;min-height:100vh;position:relative}
-.ios-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;background:
-  radial-gradient(42% 26% at 12% 6%, rgba(45,150,115,.38), transparent 70%),
-  radial-gradient(36% 24% at 92% 22%, rgba(245,150,80,.32), transparent 70%),
-  radial-gradient(48% 30% at 75% 96%, rgba(120,110,235,.32), transparent 70%),
-  radial-gradient(40% 28% at 4% 82%, rgba(235,95,135,.26), transparent 70%), var(--bg)}
-.ios-bg::after{content:"";position:absolute;left:-10%;right:-10%;bottom:-40px;height:230px;
-  background:linear-gradient(100deg,#2fb38a 0%,#3a8de0 30%,#9b6cf0 55%,#f0708f 78%,#f2a64a 100%);opacity:.55;filter:blur(36px)}
-.ios-surface:not(.dark) .ios-bg::after{opacity:.45}
+/* ===== 液態玻璃（依 Apple HIG：只用在浮在內容上的功能層——底部分頁列、＋按鈕、鎖定畫面按鈕；內容層一律不用玻璃） ===== */
+html,body,#iosSurface{background:var(--bg)!important}
+:root{--glass-fill:rgba(255,255,255,.72);--glass-edge:rgba(255,255,255,.65);--glass-line:rgba(0,0,0,.07);--glass-shadow:0 1px 1px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.10);--fill3:rgba(118,118,128,.12);--fill2:rgba(118,118,128,.16)}
+@media (prefers-color-scheme: dark){:root{--glass-fill:rgba(44,43,40,.70);--glass-edge:rgba(255,255,255,.12);--glass-line:rgba(255,255,255,.08);--glass-shadow:0 10px 30px rgba(0,0,0,.45);--fill3:rgba(118,118,128,.24);--fill2:rgba(118,118,128,.32)}}
+/* Regular 玻璃：模糊＋輕微提高飽和度＋半透明底＋一條細高光邊 */
+.glass{background:var(--glass-fill);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);border:.5px solid var(--glass-line);box-shadow:inset 0 1px 0 var(--glass-edge),var(--glass-shadow);color:var(--ink)}
+/* 主要動作（＋記一筆、解鎖）：一個畫面只有一個，顏色上在底色而不是圖示 */
+.glass-prominent{background:var(--accent)!important;color:#fff!important;border:0!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 6px 18px color-mix(in srgb,var(--accent) 35%,transparent)!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+@media (prefers-color-scheme: dark){.glass-prominent{color:#10201a!important}}
+/* 分頁列上的選取鏡片：淡淡的填色，拖曳時才短暫變成玻璃 */
+nav.tabs .glens{background:var(--fill3)}
+nav.tabs .gdragging .glens{background:var(--glass-fill);box-shadow:inset 0 1px 0 var(--glass-edge),0 4px 14px rgba(0,0,0,.12)}
+/* 內容層的分段切換：標準 iOS 分段控制，灰色凹槽＋實心選取塊 */
+.gseg{background:var(--fill3)}
+.gseg > .glens{background:var(--panel);box-shadow:0 1px 2px rgba(0,0,0,.08),0 3px 8px rgba(0,0,0,.08)}
+@media (prefers-color-scheme: dark){.gseg > .glens{background:#5b5a56;box-shadow:none}}
+.gseg.gdragging > .glens{background:var(--glass-fill);-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4);box-shadow:inset 0 1px 0 var(--glass-edge),0 4px 14px rgba(0,0,0,.12)}
+/* 內容層的小圓按鈕（換月份、新增帳戶）：用系統的灰色填色，不用玻璃 */
+.tbtn{background:var(--fill3);border:0;color:var(--ink)}
+.tbtn:active{background:var(--fill2)}
+/* 無障礙：減少透明度／提高對比時改成不透明 */
+@media (prefers-reduced-transparency: reduce){.glass,.gseg.gdragging > .glens,nav.tabs .gdragging .glens{background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (prefers-contrast: more){.glass{background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none;border:1px solid var(--ink)}.gseg{outline:1px solid var(--muted)}}
+@media (prefers-reduced-motion: reduce){.glens{transition:opacity .2s!important}}
 .wrap{max-width:402px}
 .sheet,.modal .box{max-width:402px}
 #appWrap > section,.sheet .body,.modal .box > *,#authScreen > *{zoom:var(--z,1)}
@@ -365,7 +381,7 @@ body{background:transparent}
 .lock-title{font-size:20px;font-weight:700;margin-top:8px}
 .lock-msg{font-size:14px;color:var(--muted);min-height:1.4em}
 .lock-actions{display:flex;flex-direction:column;gap:10px;width:220px;margin-top:10px}
-.lock-btn{height:48px;border-radius:24px;font-size:16px;font-weight:600;cursor:pointer;color:var(--ios-glass-label, var(--ink))}
+.lock-btn{height:48px;border-radius:24px;font-size:16px;font-weight:600;cursor:pointer;color:var(--ink)}
 .steps{display:flex;gap:6px;margin:10px 0 12px;flex-wrap:wrap}
 .steps .st{font-size:12.5px;padding:4px 10px;border-radius:999px;background:var(--soft);color:var(--muted)}
 .steps .st.on{background:var(--accent);color:#fff}
@@ -377,7 +393,6 @@ body{background:transparent}
 </head>
 <body>
 <div class="ios-surface" id="iosSurface">
-<div class="ios-bg" aria-hidden="true"></div>
 <div id="authScreen" class="auth" hidden>
   <div class="authbox">
     <h1>han in 輸入記帳</h1>
@@ -419,7 +434,7 @@ body{background:transparent}
   <!-- 首頁 -->
   <section id="v-home">
     <div class="top"><h1>han in 輸入記帳</h1><span class="small muted" id="todayLbl"></span></div>
-    <div class="gseg ios-glass" id="homeSw" style="margin-bottom:12px"><button type="button" data-h="main">記帳</button><button type="button" data-h="split">分帳</button></div>
+    <div class="gseg" id="homeSw" style="margin-bottom:12px"><button type="button" data-h="main">記帳</button><button type="button" data-h="split">分帳</button></div>
     <div id="homeSplit" hidden></div>
     <div id="homeMain">
     <div class="card">
@@ -450,8 +465,8 @@ body{background:transparent}
 
   <!-- 明細 -->
   <section id="v-ledger" hidden>
-    <div class="gseg ios-glass vsw"><a href="#ledger" data-sw="ledger">明細</a><a href="#stats" data-sw="stats">統計</a></div>
-    <div class="top"><h1>明細</h1><div class="m"><button class="ios-glass" data-m="-1" aria-label="上個月">‹</button><b class="mLbl"></b><button class="ios-glass" data-m="1" aria-label="下個月">›</button></div></div>
+    <div class="gseg vsw"><a href="#ledger" data-sw="ledger">明細</a><a href="#stats" data-sw="stats">統計</a></div>
+    <div class="top"><h1>明細</h1><div class="m"><button class="tbtn" data-m="-1" aria-label="上個月">‹</button><b class="mLbl"></b><button class="tbtn" data-m="1" aria-label="下個月">›</button></div></div>
     <div class="card"><div class="cal" id="cal"></div><div class="small muted" style="text-align:center;margin-top:8px">點日期看當天明細，再點一次同一天就能新增</div></div>
     <div class="card">
       <div class="filters">
@@ -465,8 +480,8 @@ body{background:transparent}
 
   <!-- 統計 -->
   <section id="v-stats" hidden>
-    <div class="gseg ios-glass vsw"><a href="#ledger" data-sw="ledger">明細</a><a href="#stats" data-sw="stats">統計</a></div>
-    <div class="top"><h1>統計</h1><div class="m"><button class="ios-glass" data-m="-1" aria-label="上個月">‹</button><b class="mLbl"></b><button class="ios-glass" data-m="1" aria-label="下個月">›</button></div></div>
+    <div class="gseg vsw"><a href="#ledger" data-sw="ledger">明細</a><a href="#stats" data-sw="stats">統計</a></div>
+    <div class="top"><h1>統計</h1><div class="m"><button class="tbtn" data-m="-1" aria-label="上個月">‹</button><b class="mLbl"></b><button class="tbtn" data-m="1" aria-label="下個月">›</button></div></div>
     <div class="card">
       <div class="stats3" style="grid-template-columns:1fr 1fr 1fr">
         <div><div class="l">支出</div><div class="v num exp" id="sExp">—</div></div>
@@ -581,10 +596,10 @@ body{background:transparent}
   </section>
 </div>
 
-<nav class="tabs ios-glass" id="appNav" hidden><div class="in">
+<nav class="tabs glass" id="appNav" hidden><div class="in">
   <a href="#home" data-v="home" draggable="false">首頁</a>
   <a href="#ledger" data-v="ledger" draggable="false">明細</a>
-  <span class="fab"><button id="fab" class="ios-glass-prominent" aria-label="記一筆">＋</button></span>
+  <span class="fab"><button id="fab" class="glass-prominent" aria-label="記一筆">＋</button></span>
   <a href="#assets" data-v="assets" draggable="false">資產</a>
   <a href="#me" data-v="me" draggable="false">設定</a>
 </div></nav>
@@ -594,7 +609,7 @@ body{background:transparent}
   <div class="grab"></div>
   <div class="sb" style="padding:0 14px 6px"><b id="sheetTitle">記一筆</b><button class="x" id="closeSheet" type="button">關閉</button></div>
   <div class="body">
-    <div class="gseg ios-glass" id="typeSeg"><button data-t="expense" class="e">支出</button><button data-t="income" class="i">收入</button><button data-t="transfer">轉帳／繳卡費</button></div>
+    <div class="gseg" id="typeSeg"><button data-t="expense" class="e">支出</button><button data-t="income" class="i">收入</button><button data-t="transfer">轉帳／繳卡費</button></div>
     <div class="tpl" id="tpl"></div>
     <div id="catBox"><div class="cats" id="cats"></div></div>
     <div id="viaBox"><div class="lbl">怎麼付</div><div class="accs vias" id="vias"></div></div>
@@ -632,7 +647,7 @@ body{background:transparent}
   </div>
   <div class="lock-title">han in 輸入記帳</div>
   <div class="lock-msg" id="lockMsg">用 Face ID 解鎖</div>
-  <div class="lock-actions"><button class="ios-glass-prominent lock-btn" id="lockRetry" type="button">解鎖</button><button class="ios-glass lock-btn" id="lockPw" type="button">改用密碼登入</button></div>
+  <div class="lock-actions"><button class="glass-prominent lock-btn" id="lockRetry" type="button">解鎖</button><button class="glass lock-btn" id="lockPw" type="button">改用密碼登入</button></div>
 </div>
 </div>
 <script src="config.js"></script>
@@ -686,7 +701,7 @@ const CAT_ALIAS = { '人情': '禮金紅包' };
 const normTx = (t) => (CAT_ALIAS[t.category] ? { ...t, category: CAT_ALIAS[t.category] } : t);
 const status = (t) => { const b = $('#status'); b.hidden = !t; b.textContent = t || ''; };
 
-const APP_VER = 'v44';
+const APP_VER = 'v45';
 const S = { homeView: (() => { try { return localStorage.getItem('homeView') || 'list'; } catch { return 'list'; } })(), homeDay: null, openDays: new Set(), assetTab: (() => { try { return localStorage.getItem('assetTab') || 'all'; } catch { return 'all'; } })(), db: null, accounts: [], txMonth: new Map(), txRecent: new Map(), settings: { budget: 20000, salary: 0, saveRate: 20, fixed: 0, usdRate: 32.6, subs: [] }, month: monthOf(todayStr()), selDay: null, unsubMonth: null, unsubRecent: null, recentFrom: null, loaded: false, closed: new Set() };
 try { JSON.parse(localStorage.getItem('closedGroups') || '[]').forEach(g => S.closed.add(g)); } catch {}
 
@@ -1813,12 +1828,12 @@ function renderAssets() {
   const sumOf = (g) => S.accounts.filter(a => GROUP_OF(typeOf(a)) === g && a.inNW !== false).reduce((s, a) => s + valueOf(a), 0);
   const pick = (g) => { S.assetTab = g; editingId = null; try { localStorage.setItem('assetTab', g); } catch {} renderAssets(); };
   const SHORT = { all: '總覽', bank: '銀行', cash: '現金', card: '信用卡', stock: '股票', insurance: '保險', receivable: '應收', loan: '貸款', other: '其他' };
-  const seg = el('div', { class: 'gseg ios-glass atabs', role: 'tablist', id: 'assetTabs' });
+  const seg = el('div', { class: 'gseg atabs', role: 'tablist', id: 'assetTabs' });
   for (const g of ['all', ...present]) {
     const on = g === S.assetTab;
     seg.append(el('button', { class: on ? 'on' : '', role: 'tab', 'aria-selected': on ? 'true' : 'false', type: 'button', 'data-g': g, title: g === 'all' ? '總覽' : GLABEL(g), text: SHORT[g] || GLABEL(g), onclick: () => pick(g) }));
   }
-  const strip = el('div', { class: 'atabrow' }, seg, el('button', { class: 'aadd ios-glass', type: 'button', 'aria-label': '新增帳戶', text: '＋', onclick: () => $('#addAccBtn').click() }));
+  const strip = el('div', { class: 'atabrow' }, seg, el('button', { class: 'aadd tbtn', type: 'button', 'aria-label': '新增帳戶', text: '＋', onclick: () => $('#addAccBtn').click() }));
   const panel = el('div', { class: 'bpanel' });
   box.append(strip, panel);
   glassDrag(seg, { items: () => [...seg.querySelectorAll('button')], pick: (b) => pick(b.dataset.g), key: 'assets' });
@@ -3028,7 +3043,7 @@ window.addEventListener('resize', () => { for (const g of GLASS) { if (!g.track.
 function glassDrag(track, { items, pick, onClass = 'on', key }) {
   if (track._glass) { track._glass.items = items; track._glass.pick = pick; track._glass.sync(); return track._glass; }
   let lens = track.querySelector(':scope > .glens');
-  if (!lens) { lens = el('span', { class: 'glens ios-glass-clear', 'aria-hidden': 'true' }); track.prepend(lens); }
+  if (!lens) { lens = el('span', { class: 'glens', 'aria-hidden': 'true' }); track.prepend(lens); }
   const g = { items, pick, drag: null, track };
   const place = (x, w, sx = 1, sy = 1) => { if (key && sx === 1) GLASS_X[key] = [x, w]; lens.style.width = w + 'px'; lens.style.transform = `translateX(${x}px) scale(${sx},${sy})`; lens.classList.add('show'); };
   g.sync = () => { const on = g.items().find(e => e.classList.contains(onClass)); if (!on || !track.offsetParent) { if (!on) lens.classList.remove('show'); return; } place(on.offsetLeft, on.offsetWidth); };
@@ -3077,7 +3092,7 @@ function setupTabDrag() {
 // ===== iOS 外觀：深色模式跟系統 =====
 function setupIosLook() {
   // iOS 樣式表載不到（離線或網站掛掉）時，改用內建的玻璃效果，避免按鈕變透明看不到
-  const check = () => { const cs = getComputedStyle($('#appNav')); const bf = cs.backdropFilter || cs.webkitBackdropFilter || 'none'; const bg = cs.backgroundColor; document.body.classList.toggle('noios', bf === 'none' && (bg === 'transparent' || /rgba\(.*,\s*0\)$/.test(bg))); };
+  const check = () => { const l = document.querySelector('link[href*="ios-26/v1/ios.css"]'); document.body.classList.toggle('noios', !l || !l.sheet); };
   const link = document.querySelector('link[href*="ios-26/v1/ios.css"]');
   if (link) { link.addEventListener('load', check); link.addEventListener('error', check); }
   setTimeout(check, 0); setTimeout(check, 3000);
