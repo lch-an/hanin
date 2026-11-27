@@ -449,6 +449,7 @@ nav.tabs .gdragging .glens{background:var(--glass-fill);box-shadow:inset 0 1px 0
       </div>
     </div>
     <div class="card" id="rwCard" hidden><div class="sb"><h2 style="margin:0">本月刷卡回饋 <small>估算</small></h2><b class="num inc" id="rwTotal"></b></div><div id="rwList" style="margin-top:6px"></div></div>
+    <div class="card" id="chkCard" hidden><h2>記帳查核 <small>漏記了嗎？</small></h2><div id="chkList"></div></div>
     <div class="card"><h2>即將扣款 <small>依扣款日排序</small></h2><div class="dues" id="dues"></div></div>
     <div class="card">
       <div class="sb" style="margin-bottom:10px"><h2 style="margin:0">最近紀錄</h2><div class="seg mini" id="homeSeg"><button data-h="list">清單</button><button data-h="cal">月曆</button></div></div>
@@ -549,6 +550,7 @@ nav.tabs .gdragging .glens{background:var(--glass-fill);box-shadow:inset 0 1px 0
       <div class="small muted" style="margin-top:10px">算法：實領薪水 − 先存起來的 − 訂閱 − 其他固定支出 ＝ 每月生活費。獎金等不固定收入不算進去。</div>
       </details>
     </details>
+    <details class="card fold" id="quickCard"><summary><h2>Apple Pay 自動記帳 <small>用 iPhone 捷徑</small></h2></summary><div id="quickBox"></div></details>
     <details class="card fold" id="mealCard"><summary><h2>三餐提醒 <small>到時間問你吃什麼</small></h2></summary><div id="mealBox"></div></details>
     <details class="card fold" id="dataCard"><summary><h2>資料與提醒 <small>扣款提醒、備份</small></h2></summary>
       <div class="sb" style="margin-bottom:10px" id="remindRow"><div><b style="font-size:14px">扣款提醒</b><div class="small muted">信用卡扣款日前一天、訂閱扣款當天晚上 8 點提醒你</div></div><button class="btn ghost" id="remindBtn" type="button" style="white-space:nowrap">開啟</button></div>
@@ -608,6 +610,7 @@ nav.tabs .gdragging .glens{background:var(--glass-fill);box-shadow:inset 0 1px 0
     <div class="gseg" id="typeSeg"><button data-t="expense" class="e">支出</button><button data-t="income" class="i">收入</button><button data-t="transfer">轉帳／繳卡費</button></div>
     <div class="tpl" id="tpl"></div>
     <div id="catBox"><div class="cats" id="cats"></div></div>
+    <div id="fMealBox" hidden><div class="lbl">哪一餐</div><div class="accs" id="fMeals"></div></div>
     <div id="viaBox"><div class="lbl">怎麼付</div><div class="accs vias" id="vias"></div></div>
     <div class="lbl" id="accLbl">付款方式</div>
     <div class="accs" id="accs"></div>
@@ -697,7 +700,7 @@ const CAT_ALIAS = { '人情': '禮金紅包' };
 const normTx = (t) => (CAT_ALIAS[t.category] ? { ...t, category: CAT_ALIAS[t.category] } : t);
 const status = (t) => { const b = $('#status'); b.hidden = !t; b.textContent = t || ''; };
 
-const APP_VER = 'v46';
+const APP_VER = 'v47';
 const S = { homeView: (() => { try { return localStorage.getItem('homeView') || 'list'; } catch { return 'list'; } })(), homeDay: null, openDays: new Set(), assetTab: (() => { try { return localStorage.getItem('assetTab') || 'all'; } catch { return 'all'; } })(), db: null, accounts: [], txMonth: new Map(), txRecent: new Map(), settings: { budget: 20000, salary: 0, saveRate: 20, fixed: 0, usdRate: 32.6, subs: [] }, month: monthOf(todayStr()), selDay: null, unsubMonth: null, unsubRecent: null, recentFrom: null, loaded: false, closed: new Set() };
 try { JSON.parse(localStorage.getItem('closedGroups') || '[]').forEach(g => S.closed.add(g)); } catch {}
 
@@ -771,7 +774,7 @@ function stmtOwed(acc, dueDate, skipId) {
 const daysUntil = (s) => Math.round((new Date(s + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000);
 
 // ---------- entry sheet ----------
-const F = { id: null, type: 'expense', cat: '餐飲', acc: null, to: null, via: '', date: todayStr(), expr: '' };
+const F = { id: null, type: 'expense', cat: '餐飲', acc: null, to: null, via: '', date: todayStr(), expr: '', meal: null };
 let lastExpenseAcc = null, lastVia = '';
 function evalExpr(s) {
   if (!s) return 0;
@@ -803,6 +806,7 @@ function renderSheet() {
   $('#accs').replaceChildren(...accShown.map(a => el('button', { type: 'button', class: a.id === F.acc ? 'on' : '', text: a.name, onclick: () => { F.acc = a.id; F.accTouched = true; renderSheet(); } })),
     srcs.length > 6 ? el('button', { type: 'button', class: 'more', text: F.accsOpen ? '收起' : `更多 ${srcs.length - accShown.length}`, onclick: () => { F.accsOpen = !F.accsOpen; renderSheet(); } }) : '');
   renderPlanBox();
+  renderMealChips();
   if (isT) {
     const tos = transferables().filter(a => a.id !== F.acc);
     if (!tos.some(a => a.id === F.to)) F.to = ((tos.find(a => typeOf(a) === 'card')) || tos[0] || {}).id || null;
@@ -896,6 +900,7 @@ function openSheet(tx, presetDate) {
   if (!S.db) { toast('目前無法記帳'); return; }
   if (tx) Object.assign(F, { id: tx.id, type: tx.type, cat: tx.category, acc: tx.account, to: tx.to || null, via: tx.via || '', date: tx.date, expr: String(tx.amount), accTouched: true, plan: null, planKeep: tx.plan || null });
   else Object.assign(F, { id: null, type: 'expense', date: presetDate || todayStr(), expr: '', via: lastVia, acc: lastExpenseAcc || F.acc, accTouched: false, plan: null, planKeep: null });
+  F.meal = tx ? (tx.meal || null) : null; F.mealTouched = !!tx;
   $('#fNote').value = tx ? (tx.note || '') : '';
   $('#delTx').classList.remove('sure'); $('#delTx').textContent = '刪除';
   renderSheet();
@@ -911,6 +916,7 @@ async function submit() {
   if (F.type === 'transfer' && (!F.to || F.to === F.acc)) { toast('請選轉入的帳戶'); return; }
   const doc = { type: F.type, amount, date: F.date || todayStr(), account: F.acc, via: F.type === 'expense' && F.via ? F.via : null, note: $('#fNote').value.trim().slice(0, 60) };
   if (F.type === 'transfer') { doc.to = F.to; doc.category = typeOf(accById(F.to) || {}) === 'card' ? '繳卡費' : '轉帳'; } else doc.category = F.cat;
+  doc.meal = F.type === 'expense' && doc.category === '餐飲' ? (F.meal || (doc.date === todayStr() ? mealNow() : null)) : null;
   const pinfo = F.type === 'expense' ? cardPlansFor(F.acc) : null;
   doc.plan = pinfo && F.plan && F.planAcc === F.acc ? F.plan : null;
   // 今天選的方案就是卡片目前的方案，之後推薦、回饋都照這個算
@@ -920,7 +926,7 @@ async function submit() {
     if (F.id) { const old = allTx().find(t => t.id === F.id); await S.db.doc('txns/' + F.id).set({ ...doc, createdAt: old?.createdAt || Date.now() }); toast('已更新'); }
     else { await S.db.collection('txns').add({ ...doc, createdAt: Date.now() }); toast(`已記：${doc.category} ${money(amount)}`); haptic(); }
     if (F.type === 'expense') { lastExpenseAcc = F.acc; lastVia = F.via; }
-    F.expr = ''; $('#fNote').value = '';
+    F.expr = ''; $('#fNote').value = ''; F.meal = null; F.mealTouched = false;
     if (F.id) closeSheet(); else renderSheet();
     F.id = null;
   } catch (e) { toast(e && e.code === 'quota_exceeded' ? '資料已滿，請刪除舊紀錄' : '儲存失敗，請再試一次'); }
@@ -998,6 +1004,7 @@ function renderHome() {
   const hv = S.homeView;
   $$('#homeSeg button').forEach(x => x.classList.toggle('on', x.dataset.h === hv));
   renderMonthRewards();
+  renderCheck();
   const ht = S.homeTab || 'main';
   $$('#homeSw button').forEach(x => x.classList.toggle('on', x.dataset.h === ht));
   $('#homeMain').hidden = ht !== 'main'; $('#homeSplit').hidden = ht !== 'split';
@@ -2104,7 +2111,7 @@ function route() {
   }
   if (view === 'admin') renderAdmin();
   const fresh = pageSwiping && preSeq[view] === renderSeq; // 滑動換頁時這頁已經先畫好了
-  if (view === 'me' && !fresh) { renderMeal(); renderMe(); renderFaceSetting(); }
+  if (view === 'me' && !fresh) { renderMeal(); renderQuick(); renderMe(); renderFaceSetting(); }
   if (view === 'assets') setTimeout(maybeUpdateStocks, 300);
   $$('nav.tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === (view === 'stats' ? 'ledger' : view === 'admin' ? 'me' : view)));
   requestAnimationFrame(() => moveLens());
@@ -2122,7 +2129,8 @@ function renderView(v) {
   if (v === 'home') renderHome();
   if (v === 'ledger') renderLedger();
   if (v === 'assets') renderAssets();
-  if (v === 'me') { renderMeal(); renderMe(); renderFaceSetting(); renderBudgetCard(); updateBudgetMode(); }
+  if (v !== 'me') S.quickFresh = null;
+  if (v === 'me') { renderMeal(); renderQuick(); renderMe(); renderFaceSetting(); renderBudgetCard(); updateBudgetMode(); }
 }
 let pageSwiping = false, preTimer = null;
 // 左右相鄰的頁面先在背景畫好，滑的時候不用現畫（避免一開始卡一下）
@@ -2754,6 +2762,180 @@ async function renderMeal() {
     msg);
 }
 
+// ===== 正餐時段（早／午／晚）=====
+const MEAL3 = [['b', '早餐', 630], ['l', '午餐', 870], ['d', '晚餐', 1230]]; // 第三欄：今天過了幾點（分鐘）才問
+const mealOfMin = (m) => m < 630 ? 'b' : m < 930 ? 'l' : 'd';
+const mealNow = () => { const d = new Date(); return mealOfMin(d.getHours() * 60 + d.getMinutes()); };
+function renderMealChips() {
+  const show = F.type === 'expense' && F.cat === '餐飲';
+  $('#fMealBox').hidden = !show; if (!show) return;
+  if (!F.mealTouched && !F.meal && F.date === todayStr()) F.meal = mealNow();
+  $('#fMeals').replaceChildren(...MEAL3.map(([k, n]) => el('button', { type: 'button', class: F.meal === k ? 'on' : '', text: n, onclick: () => { F.meal = F.meal === k ? null : k; F.mealTouched = true; renderMealChips(); } })));
+}
+// 這筆餐飲算哪一餐：有標記就用標記；當天記的看記帳時間；補記的不知道
+function slotOf(t) {
+  if (t.meal) return t.meal;
+  if (t.createdAt) { const d = new Date(t.createdAt); if (dstr(d) === t.date) return mealOfMin(d.getHours() * 60 + d.getMinutes()); }
+  return null;
+}
+
+// ===== 記帳查核：最近三天哪一餐、飲料、其他花費可能漏記 =====
+const dayNo = (s) => Math.round(new Date(s + 'T00:00:00Z').getTime() / 864e5);
+const md = (s) => `${Number(s.slice(5, 7))}/${Number(s.slice(8))}`;
+const AUTO_TX = /^(r_|cp_|sal_)/;
+function checkItems() {
+  const C = S.checkin || {}, A = C.days || {}, today = todayStr(), now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
+  const start = addDays(today, -2), tx = allTx().filter(t => t.type === 'expense' && t.date >= addDays(start, -1) && t.date <= today);
+  const items = [];
+  for (let d = start; d <= today; d = addDays(d, 1)) {
+    const ans = A[d] || {}, isToday = d === today;
+    const have = new Set(); let unk = 0;
+    for (const t of tx) if (t.date === d && t.category === '餐飲') { const s = slotOf(t); if (s) have.add(s); else unk++; }
+    for (const k of ['l', 'd', 'b']) if (unk > 0 && !have.has(k)) { have.add(k); unk--; }
+    for (const [k, n, after] of MEAL3) if (!(isToday && nowMin < after) && !have.has(k) && !ans[k]) items.push({ d, kind: 'meal', k, title: `${md(d)} ${n}`, q: '沒吃還是忘了記？', no: '沒吃' });
+    const late = isToday && nowMin < 1200;
+    if (!late && !ans.drink && !tx.some(t => t.date === d && t.category === '飲料')) items.push({ d, kind: 'drink', title: `${md(d)} 飲料`, q: '沒喝還是忘了記？', no: '沒喝' });
+    if (dayNo(d) % 2 === 1 && !late && !ans.other) {
+      const prev = addDays(d, -1);
+      if (!tx.some(t => (t.date === d || t.date === prev) && !['餐飲', '飲料'].includes(t.category) && !AUTO_TX.test(t.id || ''))) items.push({ d, kind: 'other', title: `${md(prev)}–${md(d)} 吃喝以外`, q: '有其他花費嗎？', no: '沒有' });
+    }
+  }
+  return items;
+}
+async function answerCheck(it) {
+  const C = JSON.parse(JSON.stringify(S.checkin || {})); C.days = C.days || {};
+  const keep = addDays(todayStr(), -14); for (const k of Object.keys(C.days)) if (k < keep) delete C.days[k];
+  C.days[it.d] = { ...(C.days[it.d] || {}), [it.kind === 'meal' ? it.k : it.kind]: 'none' };
+  S.checkin = C; renderCheck();
+  try { await S.db.doc('settings/checkin').set(C); } catch { toast('儲存失敗'); }
+}
+function fixCheck(it) {
+  openSheet(null, it.d);
+  if (it.kind === 'meal') { F.cat = '餐飲'; F.meal = it.k; F.mealTouched = true; }
+  else if (it.kind === 'drink') F.cat = '飲料';
+  renderSheet();
+}
+function renderCheck() {
+  const box = $('#chkList'); if (!box) return;
+  const items = S.checkin === undefined ? [] : checkItems();
+  $('#chkCard').hidden = !items.length; if (!items.length) return;
+  const open = !!S.chkAll, shown = open ? items : items.slice(0, 4);
+  box.replaceChildren(el('ul', { class: 'list' }, ...shown.map(it => el('li', { style: 'cursor:default;gap:8px' },
+    el('div', { class: 'grow' }, el('div', { class: 'a', text: it.title }), el('div', { class: 'b', text: it.q })),
+    el('button', { class: 'btn ghost', type: 'button', style: 'padding:7px 12px', text: it.no, onclick: () => answerCheck(it) }),
+    el('button', { class: 'btn', type: 'button', style: 'padding:7px 12px', text: '補記', onclick: () => fixCheck(it) })))),
+    items.length > 4 ? el('button', { class: 'x', type: 'button', text: open ? '收起' : `還有 ${items.length - 4} 項`, onclick: () => { S.chkAll = !open; renderCheck(); } }) : '');
+}
+
+// ===== Apple Pay 自動記帳（iPhone 捷徑「錢包」自動化 → quick_add → quick_inbox）=====
+const QUICK_TEST = 'han in 連線測試';
+const CAT_GUESS = [
+  ['飲料', /可不可|50嵐|五十嵐|清心|迷客夏|白巷子|coco|茶湯會|麻古|鶴茶樓|萬波|大苑子|得正|星巴克|starbucks|路易莎|louisa|cama|咖啡|coffee|茶/i],
+  ['交通', /高鐵|台鐵|臺鐵|捷運|metro|悠遊|一卡通|ipass|uber|wemo|gogoro|微笑單車|youbike|ubike|加油|中油|停車|客運|計程車|taxi/i],
+  ['餐飲', /麥當勞|mcdonald|摩斯|mos|肯德基|kfc|漢堡王|subway|爭鮮|壽司|拉麵|火鍋|餐|飯|麵|食|早午餐|便當|7-?11|統一超商|全家|family|萊爾富|ok超商|全聯|pxmart/i],
+  ['訂閱', /netflix|spotify|apple\.com|icloud|claude|anthropic|openai|chatgpt|youtube|disney/i],
+];
+const guessCatOf = (m) => { for (const [c, re] of CAT_GUESS) if (re.test(m || '')) return c; return '購物'; };
+function quickAccount(card) {
+  const s = String(card || '').trim(); if (!s) return null;
+  const map = S.settings.walletMap || {}; if (map[s] && accById(map[s])) return accById(map[s]);
+  const g = guessCard(s); if (g) { const a = S.accounts.find(x => x.cardId === g.card.id); if (a) return a; }
+  const low = s.toLowerCase().replace(/\s+/g, '');
+  return S.accounts.find(a => typeOf(a) === 'card' && (low.includes(a.name.toLowerCase().replace(/\s+/g, '')) || a.name.toLowerCase().replace(/\s+/g, '').includes(low))) || null;
+}
+async function pullQuickInbox() {
+  if (!S.db || !S.uid || !S.accounts.length || pullQuickInbox.busy) return;
+  pullQuickInbox.busy = true;
+  try {
+    const { data, error } = await HanCloud.sb.from('quick_inbox').select('id,src,amount,merchant,card,created_at').order('id').limit(100);
+    if (error || !data || !data.length) return;
+    let n = 0; const done = [], unmatched = new Set();
+    for (const r of data) {
+      done.push(r.id);
+      const merchant = String(r.merchant || '').trim().slice(0, 60);
+      if (merchant === QUICK_TEST) continue;
+      const amt = Math.round(parseFloat(String(r.amount || '').replace(/,/g, '').replace(/[^0-9.]/g, '')));
+      if (!(amt > 0)) continue;
+      const at = new Date(r.created_at), date = dstr(at);
+      const hist = merchant ? allTx().filter(t => t.type === 'expense' && (t.note || '').toLowerCase() === merchant.toLowerCase()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0] : null;
+      let acc = quickAccount(r.card);
+      if (!acc && r.card) unmatched.add(String(r.card).trim().slice(0, 60));
+      if (!acc && hist) acc = accById(hist.account);
+      if (!acc) acc = S.accounts.find(a => typeOf(a) === 'card') || S.accounts.find(a => TYPES[typeOf(a)].flow);
+      if (!acc) continue;
+      const id = 'ap_' + r.id;
+      if (allTx().some(t => t.id === id || (t.type === 'expense' && t.date === date && t.amount === amt && t.account === acc.id))) continue;
+      const category = hist ? hist.category : guessCatOf(merchant);
+      const doc = { type: 'expense', amount: amt, date, account: acc.id, via: 'Apple Pay', note: merchant || 'Apple Pay', category, createdAt: at.getTime(), src: 'applepay', meal: category === '餐飲' ? mealOfMin(at.getHours() * 60 + at.getMinutes()) : null };
+      const pinfo = cardPlansFor(acc.id); if (pinfo) doc.plan = dayPlanOf(acc.id, date) || pinfo.a.cardPlan || null;
+      await S.db.doc('txns/' + id).set(doc); n++;
+    }
+    if (unmatched.size) { const seen = [...new Set([...(S.settings.walletSeen || []), ...unmatched])].slice(-20); try { await S.db.doc('settings/main').set({ ...S.settings, walletSeen: seen }); } catch {} }
+    await HanCloud.sb.from('quick_inbox').delete().in('id', done);
+    if (n) toast(`Apple Pay 自動記了 ${n} 筆`);
+  } catch (e) { console.warn('quick inbox', e); }
+  finally { pullQuickInbox.busy = false; }
+}
+const randToken = () => { const b = crypto.getRandomValues(new Uint8Array(24)); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const sha256hex = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))).map(x => x.toString(16).padStart(2, '0')).join('');
+const copyBtn = (v, label = '複製') => el('button', { class: 'x', type: 'button', text: label, onclick: async () => { try { await navigator.clipboard.writeText(v); toast('已複製'); } catch { toast('複製失敗，請長按選取'); } } });
+async function renderQuick(fresh) {
+  const box = $('#quickBox'); if (!box || !S.uid) return;
+  if (fresh) S.quickFresh = fresh; else fresh = S.quickFresh || null;
+  const cfg = window.HANIN_CONFIG || {}, url = String(cfg.url || '').replace(/\/$/, '') + '/rest/v1/rpc/quick_add';
+  let tok = null; try { const { data, error } = await HanCloud.sb.from('quick_tokens').select('created_at').limit(1); if (error) throw error; tok = data && data[0]; } catch { put(box, el('div', { class: 'small muted', text: '自動記帳服務還沒開通（需要管理員在 Supabase 執行 0009 的設定）。' })); return; }
+  const msg = el('div', { class: 'small', style: 'min-height:1.2em;margin-top:6px' });
+  const make = async () => {
+    if (!(window.crypto && crypto.subtle)) { msg.style.color = 'var(--exp)'; msg.textContent = '請用 https 網址開啟 han in 再設定'; return; }
+    msg.style.color = ''; msg.textContent = '產生中…';
+    try {
+      await HanCloud.sb.from('quick_tokens').delete().eq('user_id', S.uid);
+      const t = randToken(); const { error } = await HanCloud.sb.from('quick_tokens').insert({ user_id: S.uid, token_hash: await sha256hex(t) });
+      if (error) throw error; renderQuick(t);
+    } catch (e) { msg.style.color = 'var(--exp)'; msg.textContent = '產生失敗：' + (e.message || e); }
+  };
+  const stop = el('button', { class: 'x', type: 'button', text: '停用', onclick: async () => { if (!stop.classList.contains('sure')) { stop.classList.add('sure'); stop.textContent = '再按一次停用'; return; } await HanCloud.sb.from('quick_tokens').delete().eq('user_id', S.uid); toast('已停用，捷徑之後送來的資料都會被拒絕'); renderQuick(); } });
+  const intro = el('div', { class: 'small muted', style: 'margin-bottom:8px', text: '用 Apple Pay 付款時，iPhone 的「捷徑」會把金額、商家、哪張卡送過來，打開 han in 就自動記好。只抓得到 Apple Pay；LINE Pay、全支付、現金還是要自己記（首頁的「記帳查核」會提醒你）。需要 iOS 17 以上。' });
+  const parts = [intro];
+  if (!tok && !fresh) parts.push(el('button', { class: 'btn', type: 'button', text: '開始設定', onclick: make }));
+  if (tok && !fresh) parts.push(el('div', { class: 'sb' }, el('span', { class: 'small' }, el('span', { class: 'syncdot' }), `已啟用（${new Date(tok.created_at).toLocaleDateString('zh-TW')} 建立）`), el('div', {}, el('button', { class: 'x', type: 'button', text: '重新產生', onclick: make }), stop)),
+    el('div', { class: 'small muted', style: 'margin-top:4px', text: '權杖只在產生當下顯示一次。換手機或忘了，就按「重新產生」，再把捷徑裡的 token 換掉（舊的會失效）。' }));
+  if (fresh) {
+    const row = (k, v, mono) => el('div', { style: 'margin:6px 0' }, el('div', { class: 'sb' }, el('b', { class: 'small', text: k }), copyBtn(v)), el('div', { class: 'small', style: `word-break:break-all;background:var(--soft);border-radius:8px;padding:6px 8px;${mono ? 'font-family:ui-monospace,Menlo,monospace' : ''}`, text: v }));
+    const test = el('button', { class: 'btn ghost', type: 'button', text: '測試連線', onclick: async () => {
+      test.disabled = true;
+      try {
+        const r = await fetch(url, { method: 'POST', headers: { apikey: cfg.anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ token: fresh, amount: '1', merchant: QUICK_TEST, card: '' }) });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        await HanCloud.sb.from('quick_inbox').delete().eq('merchant', QUICK_TEST);
+        msg.style.color = 'var(--inc)'; msg.textContent = '連線成功，可以去設定捷徑了。';
+      } catch (e) { msg.style.color = 'var(--exp)'; msg.textContent = '連線失敗：' + (e.message || e); }
+      test.disabled = false;
+    } });
+    parts.push(
+      el('div', { class: 'banner', style: 'margin:4px 0 8px', text: '下面的 token 等於讓捷徑替你記帳的鑰匙：只貼進自己的捷徑，不要傳給別人。離開這頁就不會再顯示。' }),
+      row('網址（URL）', url, true), row('標頭 apikey', cfg.anonKey || '', true), row('token', fresh, true),
+      el('div', { class: 'pnote' }, el('h3', { text: '在 iPhone 設定捷徑（約 3 分鐘）' }), el('ol', { style: 'margin:0;padding-left:1.3em' },
+        el('li', { text: '打開「捷徑」App →「自動化」→ 右上角「＋」→ 選「錢包」。' }),
+        el('li', { text: '勾選要自動記帳的卡（可以全選）、類別全選，選「立即執行」→「下一步」→「新增空白自動化」。' }),
+        el('li', { text: '加入動作「取得 URL 內容」，URL 貼上上面的網址；點「顯示更多」：方法改成 POST。' }),
+        el('li', { text: '標頭新增兩個：apikey ＝ 上面的 apikey；Content-Type ＝ application/json。' }),
+        el('li', { text: '要求內文選「JSON」，新增 4 個「文字」欄位：token ＝ 上面的 token；amount、merchant、card 分別點「捷徑輸入」，選它的「金額」、「商家」、「卡片或票證」。' }),
+        el('li', { text: '按「完成」。之後用 Apple Pay 付款，打開 han in 就會看到「Apple Pay 自動記了 N 筆」。' }))),
+      el('div', { class: 'flex' }, test, el('button', { class: 'x', type: 'button', text: '我設定好了', onclick: () => { S.quickFresh = null; renderQuick(); } })));
+  }
+  const seen = (S.settings.walletSeen || []).filter(n => !(S.settings.walletMap || {})[n]);
+  if (seen.length) {
+    const cards = S.accounts.filter(a => typeOf(a) === 'card');
+    parts.push(el('div', { class: 'mrow' }, el('b', { class: 'small', text: '這些卡名對不上帳戶，選一下以後就會自動對上：' }),
+      ...seen.map(n => { const sel = el('select', { class: 't', style: 'max-width:55%' }, el('option', { value: '', text: '選帳戶' }), ...cards.map(a => el('option', { value: a.id, text: a.name })));
+        sel.onchange = async () => { if (!sel.value) return; const map = { ...(S.settings.walletMap || {}), [n]: sel.value }; try { await S.db.doc('settings/main').set({ ...S.settings, walletMap: map }); S.settings.walletMap = map; toast('已對應'); renderQuick(); } catch { toast('儲存失敗'); } };
+        return el('div', { class: 'sb', style: 'margin-top:6px' }, el('span', { class: 'small', text: n }), sel); })));
+  }
+  parts.push(msg);
+  put(box, ...parts);
+}
+
 // ===== 開始設定（一步一步輸入收入、固定支出、帳戶、預算，每一步都可以略過）=====
 function openSetup(auto) {
   const m = $('#pModal'), box = $('#pBox');
@@ -3066,7 +3248,7 @@ function setupFaceLock() {
   $('#faceIcon').addEventListener('click', () => tryUnlock());
   $('#lockScreen').addEventListener('click', (e) => { if (!e.target.closest('button')) tryUnlock(); });
   $('#lockPw').addEventListener('click', async () => { FaceLock.disable(); await HanCloud.auth.signOut(); location.reload(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(autoPostFixed, 1500); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { setTimeout(autoPostFixed, 1500); setTimeout(pullQuickInbox, 800); } });
   // 離開超過 1 分鐘再回來就重新上鎖
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) lockedAt = Date.now();
@@ -3322,8 +3504,10 @@ async function boot(sess) {
     if (S.settings.remind) scheduleReminders(true);
     setTimeout(autoPostFixed, 1500);
     autoLinkCards();
+    setTimeout(pullQuickInbox, 1200);
   }, () => status('帳戶資料讀不到。'));
   db.doc('settings/main').onSnapshot(snap => { if (snap.exists) S.settings = { ...S.settings, ...snap.data() }; render(); }, () => {});
+  db.doc('settings/checkin').onSnapshot(snap => { S.checkin = snap.exists ? snap.data() : {}; if (view === 'home') renderCheck(); }, () => { S.checkin = {}; });
   db.doc('settings/split').onSnapshot(snap => { S.split = snap.exists ? { friends: [], bills: [], ...snap.data() } : { friends: [], bills: [] }; if (S.homeTab === 'split' && $('#pModal').hidden) renderSplit(); }, () => {});
   subscribeMonth();
 }
