@@ -700,7 +700,7 @@ const CAT_ALIAS = { '人情': '禮金紅包' };
 const normTx = (t) => (CAT_ALIAS[t.category] ? { ...t, category: CAT_ALIAS[t.category] } : t);
 const status = (t) => { const b = $('#status'); b.hidden = !t; b.textContent = t || ''; };
 
-const APP_VER = 'v47';
+const APP_VER = 'v48';
 const S = { homeView: (() => { try { return localStorage.getItem('homeView') || 'list'; } catch { return 'list'; } })(), homeDay: null, openDays: new Set(), assetTab: (() => { try { return localStorage.getItem('assetTab') || 'all'; } catch { return 'all'; } })(), db: null, accounts: [], txMonth: new Map(), txRecent: new Map(), settings: { budget: 20000, salary: 0, saveRate: 20, fixed: 0, usdRate: 32.6, subs: [] }, month: monthOf(todayStr()), selDay: null, unsubMonth: null, unsubRecent: null, recentFrom: null, loaded: false, closed: new Set() };
 try { JSON.parse(localStorage.getItem('closedGroups') || '[]').forEach(g => S.closed.add(g)); } catch {}
 
@@ -2860,6 +2860,7 @@ async function pullQuickInbox() {
       const hist = merchant ? allTx().filter(t => t.type === 'expense' && (t.note || '').toLowerCase() === merchant.toLowerCase()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0] : null;
       let acc = quickAccount(r.card);
       if (!acc && r.card) unmatched.add(String(r.card).trim().slice(0, 60));
+      if (!acc && S.settings.walletDefault) acc = accById(S.settings.walletDefault);
       if (!acc && hist) acc = accById(hist.account);
       if (!acc) acc = S.accounts.find(a => typeOf(a) === 'card') || S.accounts.find(a => TYPES[typeOf(a)].flow);
       if (!acc) continue;
@@ -2879,6 +2880,25 @@ async function pullQuickInbox() {
 const randToken = () => { const b = crypto.getRandomValues(new Uint8Array(24)); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const sha256hex = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))).map(x => x.toString(16).padStart(2, '0')).join('');
 const copyBtn = (v, label = '複製') => el('button', { class: 'x', type: 'button', text: label, onclick: async () => { try { await navigator.clipboard.writeText(v); toast('已複製'); } catch { toast('複製失敗，請長按選取'); } } });
+const quickSteps = (open) => {
+  const li = (t, ...sub) => el('li', { style: 'margin:6px 0' }, t, sub.length ? el('ul', { style: 'margin:4px 0 0;padding-left:1.1em' }, ...sub.map(x => el('li', { text: x }))) : '');
+  return el('details', { class: 'pnote', open: !!open }, el('summary', {}, el('b', { text: 'iPhone 捷徑設定教學（約 5 分鐘）' })),
+    el('div', { class: 'small muted', style: 'margin:6px 0', text: '需要 iOS 17 以上。下面的「網址」「apikey」「token」三個值，在這頁按「複製」再到捷徑裡貼上。' }),
+    el('ol', { class: 'small', style: 'margin:0;padding-left:1.3em' },
+      li('打開「捷徑」App → 點最下面的「自動化」→ 點右上角「＋」→ 往下滑找到「錢包」點進去。'),
+      li('設定觸發條件：', '「卡片」選你會用 Apple Pay 刷的卡（可以全選）', '「類別」維持全選', '下面選「立即執行」（不要選「執行前先確認」）', '點右上角「下一步」→ 選「新增空白自動化」'),
+      li('在下方搜尋框輸入「URL」，點「取得 URL 內容」加入。'),
+      li('點動作裡藍色的「URL」，貼上「網址」。'),
+      li('點動作右邊的「＞」展開更多選項：', '「方法」從 GET 改成 POST'),
+      li('「標頭」點「新增新標頭」兩次：', '第 1 個：鍵 填 apikey，文字 貼上「apikey」', '第 2 個：鍵 填 Content-Type，文字 填 application/json'),
+      li('「要求本文」選「JSON」，點「新增新欄位」→「文字」，共新增 4 個：',
+        '鍵 token：文字 貼上「token」',
+        '鍵 amount：點文字欄 → 鍵盤上方選「捷徑輸入」→ 再點一下藍色的「捷徑輸入」→「類型」從「文字」改成「交易」→ 選「數量」',
+        '鍵 merchant：一樣選「捷徑輸入」→ 類型改「交易」→ 選「商家」',
+        '鍵 card：一樣選「捷徑輸入」→ 類型改「交易」→ 選「卡片或票證」（找不到這個選項就整欄刪掉，app 會記到下面設定的預設卡）'),
+      li('點右上角「完成」。到店裡用 Apple Pay 刷一次，再打開 han in，會跳出「Apple Pay 自動記了 1 筆」。')),
+    el('div', { class: 'small muted', style: 'margin-top:6px', text: 'iOS 把 Apple Pay 的金額叫「數量」。最上面如果多出一張「從…接收」的卡片，不用改它。' }));
+};
 async function renderQuick(fresh) {
   const box = $('#quickBox'); if (!box || !S.uid) return;
   if (fresh) S.quickFresh = fresh; else fresh = S.quickFresh || null;
@@ -2899,7 +2919,9 @@ async function renderQuick(fresh) {
   const parts = [intro];
   if (!tok && !fresh) parts.push(el('button', { class: 'btn', type: 'button', text: '開始設定', onclick: make }));
   if (tok && !fresh) parts.push(el('div', { class: 'sb' }, el('span', { class: 'small' }, el('span', { class: 'syncdot' }), `已啟用（${new Date(tok.created_at).toLocaleDateString('zh-TW')} 建立）`), el('div', {}, el('button', { class: 'x', type: 'button', text: '重新產生', onclick: make }), stop)),
-    el('div', { class: 'small muted', style: 'margin-top:4px', text: '權杖只在產生當下顯示一次。換手機或忘了，就按「重新產生」，再把捷徑裡的 token 換掉（舊的會失效）。' }));
+    el('div', { class: 'small muted', style: 'margin-top:4px', text: '權杖只在產生當下顯示一次。換手機或忘了，就按「重新產生」，再把捷徑裡的 token 換掉（舊的會失效）。' }),
+    (() => { const cards = S.accounts.filter(a => typeOf(a) === 'card'); const sel = el('select', { class: 't', style: 'max-width:55%' }, el('option', { value: '', text: '自動判斷' }), ...cards.map(a => el('option', { value: a.id, text: a.name }))); sel.value = S.settings.walletDefault || ''; sel.onchange = async () => { try { await S.db.doc('settings/main').set({ ...S.settings, walletDefault: sel.value || null }); toast('已儲存'); } catch { toast('儲存失敗'); } }; return el('div', { class: 'sb', style: 'margin-top:8px' }, el('span', { class: 'small', text: '沒帶卡名時記到' }), sel); })(),
+    quickSteps(false));
   if (fresh) {
     const row = (k, v, mono) => el('div', { style: 'margin:6px 0' }, el('div', { class: 'sb' }, el('b', { class: 'small', text: k }), copyBtn(v)), el('div', { class: 'small', style: `word-break:break-all;background:var(--soft);border-radius:8px;padding:6px 8px;${mono ? 'font-family:ui-monospace,Menlo,monospace' : ''}`, text: v }));
     const test = el('button', { class: 'btn ghost', type: 'button', text: '測試連線', onclick: async () => {
@@ -2915,13 +2937,7 @@ async function renderQuick(fresh) {
     parts.push(
       el('div', { class: 'banner', style: 'margin:4px 0 8px', text: '下面的 token 等於讓捷徑替你記帳的鑰匙：只貼進自己的捷徑，不要傳給別人。離開這頁就不會再顯示。' }),
       row('網址（URL）', url, true), row('標頭 apikey', cfg.anonKey || '', true), row('token', fresh, true),
-      el('div', { class: 'pnote' }, el('h3', { text: '在 iPhone 設定捷徑（約 3 分鐘）' }), el('ol', { style: 'margin:0;padding-left:1.3em' },
-        el('li', { text: '打開「捷徑」App →「自動化」→ 右上角「＋」→ 選「錢包」。' }),
-        el('li', { text: '勾選要自動記帳的卡（可以全選）、類別全選，選「立即執行」→「下一步」→「新增空白自動化」。' }),
-        el('li', { text: '加入動作「取得 URL 內容」，URL 貼上上面的網址；點「顯示更多」：方法改成 POST。' }),
-        el('li', { text: '標頭新增兩個：apikey ＝ 上面的 apikey；Content-Type ＝ application/json。' }),
-        el('li', { text: '要求內文選「JSON」，新增 4 個「文字」欄位：token ＝ 上面的 token；amount、merchant、card 分別點「捷徑輸入」，選它的「金額」、「商家」、「卡片或票證」。' }),
-        el('li', { text: '按「完成」。之後用 Apple Pay 付款，打開 han in 就會看到「Apple Pay 自動記了 N 筆」。' }))),
+      quickSteps(true),
       el('div', { class: 'flex' }, test, el('button', { class: 'x', type: 'button', text: '我設定好了', onclick: () => { S.quickFresh = null; renderQuick(); } })));
   }
   const seen = (S.settings.walletSeen || []).filter(n => !(S.settings.walletMap || {})[n]);
