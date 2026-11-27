@@ -700,7 +700,7 @@ const CAT_ALIAS = { '人情': '禮金紅包' };
 const normTx = (t) => (CAT_ALIAS[t.category] ? { ...t, category: CAT_ALIAS[t.category] } : t);
 const status = (t) => { const b = $('#status'); b.hidden = !t; b.textContent = t || ''; };
 
-const APP_VER = 'v49';
+const APP_VER = 'v50';
 const S = { homeView: (() => { try { return localStorage.getItem('homeView') || 'list'; } catch { return 'list'; } })(), homeDay: null, openDays: new Set(), assetTab: (() => { try { return localStorage.getItem('assetTab') || 'all'; } catch { return 'all'; } })(), db: null, accounts: [], txMonth: new Map(), txRecent: new Map(), settings: { budget: 20000, salary: 0, saveRate: 20, fixed: 0, usdRate: 32.6, subs: [] }, month: monthOf(todayStr()), selDay: null, unsubMonth: null, unsubRecent: null, recentFrom: null, loaded: false, closed: new Set() };
 try { JSON.parse(localStorage.getItem('closedGroups') || '[]').forEach(g => S.closed.add(g)); } catch {}
 
@@ -2129,7 +2129,7 @@ function renderView(v) {
   if (v === 'home') renderHome();
   if (v === 'ledger') renderLedger();
   if (v === 'assets') renderAssets();
-  if (v !== 'me') S.quickFresh = null;
+  if (v !== 'me') renderQuick.jumped = false;
   if (v === 'me') { renderMeal(); renderQuick(); renderMe(); renderFaceSetting(); renderBudgetCard(); updateBudgetMode(); }
 }
 let pageSwiping = false, preTimer = null;
@@ -2883,27 +2883,31 @@ const copyBtn = (v, label = '複製') => el('button', { class: 'x', type: 'butto
 const quickSteps = (open) => {
   const li = (t, ...sub) => el('li', { style: 'margin:6px 0' }, t, sub.length ? el('ul', { style: 'margin:4px 0 0;padding-left:1.1em' }, ...sub.map(x => el('li', { text: x }))) : '');
   return el('details', { class: 'pnote', open: !!open }, el('summary', {}, el('b', { text: 'iPhone 捷徑設定教學（約 5 分鐘）' })),
-    el('div', { class: 'small muted', style: 'margin:6px 0', text: '需要 iOS 17 以上。下面的「網址」「apikey」「token」三個值，在這頁按「複製」再到捷徑裡貼上。' }),
+    el('div', { class: 'small muted', style: 'margin:6px 0', text: '需要 iOS 17 以上。中途切回 han in 複製東西沒關係，會自動回到這裡。' }),
     el('ol', { class: 'small', style: 'margin:0;padding-left:1.3em' },
       li('打開「捷徑」App →「資料庫」→「自動化」→ 點下面的「＋」，會打開一個新捷徑。'),
       li('在下方搜尋框輸入「錢包」，往下滑到「自動化操作」那一區，點「錢包」那一項（感應卡片時）加入。', '在「感應〔任何卡片〕時」點「任何卡片」，選你會用 Apple Pay 刷的卡（可以全選）', '「自動化操作」保持開啟、「通知」可以關掉', '舊版 iOS（17、18）是：「自動化」→ 右上角「＋」→「錢包」→ 選卡 →「立即執行」→「下一步」→「新增空白自動化」'),
       li('再到搜尋框輸入「URL」，點「取得 URL 內容」加入（要排在錢包那張卡片下面）。'),
-      li('點動作裡藍色的「URL」，貼上「網址」。'),
+      li('回 han in 按「複製網址」，再回捷徑點動作裡藍色的「URL」，貼上。（網址裡已經包含 apikey，不用加標頭）'),
       li('點動作右邊的「＞」展開更多選項：', '「方法」從 GET 改成 POST'),
-      li('「標頭」點「新增新標頭」兩次：', '第 1 個：鍵 填 apikey，文字 貼上「apikey」', '第 2 個：鍵 填 Content-Type，文字 填 application/json'),
       li('「要求本文」選「JSON」，點「新增新欄位」→「文字」，共新增 4 個：',
-        '鍵 token：文字 貼上「token」',
+        '鍵 token：回 han in 按「複製 token」，貼到文字',
         '鍵 amount：點文字欄 → 鍵盤上方選「捷徑輸入」→ 再點一下藍色的「捷徑輸入」→「類型」從「文字」改成「交易」→ 選「數量」',
         '鍵 merchant：一樣選「捷徑輸入」→ 類型改「交易」→ 選「商家」',
         '鍵 card：一樣選「捷徑輸入」→ 類型改「交易」→ 選「卡片或票證」（找不到這個選項就整欄刪掉，app 會記到下面設定的預設卡）'),
       li('點右上角「完成」。到店裡用 Apple Pay 刷一次，再打開 han in，會跳出「Apple Pay 自動記了 1 筆」。')),
     el('div', { class: 'small muted', style: 'margin-top:6px', text: 'iOS 把 Apple Pay 的金額叫「數量」。最上面如果多出一張「從…接收」的卡片，不用改它。' }));
 };
-async function renderQuick(fresh) {
+const QUICK_FLAG = 'hanin.quickSetup';
+const quickFlag = (v) => { try { if (v === undefined) return localStorage.getItem(QUICK_FLAG) === '1'; if (v) localStorage.setItem(QUICK_FLAG, '1'); else localStorage.removeItem(QUICK_FLAG); } catch { return false; } };
+async function renderQuick() {
   const box = $('#quickBox'); if (!box || !S.uid) return;
-  if (fresh) S.quickFresh = fresh; else fresh = S.quickFresh || null;
-  const cfg = window.HANIN_CONFIG || {}, url = String(cfg.url || '').replace(/\/$/, '') + '/rest/v1/rpc/quick_add';
-  let tok = null; try { const { data, error } = await HanCloud.sb.from('quick_tokens').select('created_at').limit(1); if (error) throw error; tok = data && data[0]; } catch { put(box, el('div', { class: 'small muted', text: '自動記帳服務還沒開通（需要管理員在 Supabase 執行 0009 的設定）。' })); return; }
+  const cfg = window.HANIN_CONFIG || {}, url = String(cfg.url || '').replace(/\/$/, '') + '/rest/v1/rpc/quick_add?apikey=' + (cfg.anonKey || '');
+  let tok = null, plain = null;
+  try {
+    const { data, error } = await HanCloud.sb.from('quick_tokens').select('created_at').limit(1); if (error) throw error; tok = data && data[0];
+    if (tok) { const r = await HanCloud.sb.from('user_docs').select('data').eq('path', 'settings/quick').maybeSingle(); plain = r.data && r.data.data && r.data.data.token || null; }
+  } catch { put(box, el('div', { class: 'small muted', text: '自動記帳服務還沒開通（需要管理員在 Supabase 執行 0009 的設定）。' })); return; }
   const msg = el('div', { class: 'small', style: 'min-height:1.2em;margin-top:6px' });
   const make = async () => {
     if (!(window.crypto && crypto.subtle)) { msg.style.color = 'var(--exp)'; msg.textContent = '請用 https 網址開啟 han in 再設定'; return; }
@@ -2911,34 +2915,41 @@ async function renderQuick(fresh) {
     try {
       await HanCloud.sb.from('quick_tokens').delete().eq('user_id', S.uid);
       const t = randToken(); const { error } = await HanCloud.sb.from('quick_tokens').insert({ user_id: S.uid, token_hash: await sha256hex(t) });
-      if (error) throw error; renderQuick(t);
+      if (error) throw error;
+      await S.db.doc('settings/quick').set({ token: t, at: Date.now() });
+      quickFlag(true); renderQuick();
     } catch (e) { msg.style.color = 'var(--exp)'; msg.textContent = '產生失敗：' + (e.message || e); }
   };
-  const stop = el('button', { class: 'x', type: 'button', text: '停用', onclick: async () => { if (!stop.classList.contains('sure')) { stop.classList.add('sure'); stop.textContent = '再按一次停用'; return; } await HanCloud.sb.from('quick_tokens').delete().eq('user_id', S.uid); toast('已停用，捷徑之後送來的資料都會被拒絕'); renderQuick(); } });
-  const intro = el('div', { class: 'small muted', style: 'margin-bottom:8px', text: '用 Apple Pay 付款時，iPhone 的「捷徑」會把金額、商家、哪張卡送過來，打開 han in 就自動記好。只抓得到 Apple Pay；LINE Pay、全支付、現金還是要自己記（首頁的「記帳查核」會提醒你）。需要 iOS 17 以上。' });
-  const parts = [intro];
-  if (!tok && !fresh) parts.push(el('button', { class: 'btn', type: 'button', text: '開始設定', onclick: make }));
-  if (tok && !fresh) parts.push(el('div', { class: 'sb' }, el('span', { class: 'small' }, el('span', { class: 'syncdot' }), `已啟用（${new Date(tok.created_at).toLocaleDateString('zh-TW')} 建立）`), el('div', {}, el('button', { class: 'x', type: 'button', text: '重新產生', onclick: make }), stop)),
-    el('div', { class: 'small muted', style: 'margin-top:4px', text: '權杖只在產生當下顯示一次。換手機或忘了，就按「重新產生」，再把捷徑裡的 token 換掉（舊的會失效）。' }),
-    (() => { const cards = S.accounts.filter(a => typeOf(a) === 'card'); const sel = el('select', { class: 't', style: 'max-width:55%' }, el('option', { value: '', text: '自動判斷' }), ...cards.map(a => el('option', { value: a.id, text: a.name }))); sel.value = S.settings.walletDefault || ''; sel.onchange = async () => { try { await S.db.doc('settings/main').set({ ...S.settings, walletDefault: sel.value || null }); toast('已儲存'); } catch { toast('儲存失敗'); } }; return el('div', { class: 'sb', style: 'margin-top:8px' }, el('span', { class: 'small', text: '沒帶卡名時記到' }), sel); })(),
-    quickSteps(false));
-  if (fresh) {
-    const row = (k, v, mono) => el('div', { style: 'margin:6px 0' }, el('div', { class: 'sb' }, el('b', { class: 'small', text: k }), copyBtn(v)), el('div', { class: 'small', style: `word-break:break-all;background:var(--soft);border-radius:8px;padding:6px 8px;${mono ? 'font-family:ui-monospace,Menlo,monospace' : ''}`, text: v }));
+  const stop = el('button', { class: 'x', type: 'button', text: '停用', onclick: async () => { if (!stop.classList.contains('sure')) { stop.classList.add('sure'); stop.textContent = '再按一次停用'; return; } await HanCloud.sb.from('quick_tokens').delete().eq('user_id', S.uid); try { await S.db.doc('settings/quick').set({ token: null }); } catch {} quickFlag(false); toast('已停用，捷徑之後送來的資料都會被拒絕'); renderQuick(); } });
+  const parts = [el('div', { class: 'small muted', style: 'margin-bottom:8px', text: '用 Apple Pay 付款時，iPhone 的「捷徑」會把金額、商家、哪張卡送過來，打開 han in 就自動記好。只抓得到 Apple Pay；LINE Pay、全支付、現金還是要自己記（首頁的「記帳查核」會提醒你）。' })];
+  if (!tok) parts.push(el('button', { class: 'btn', type: 'button', text: '開始設定', onclick: make }));
+  else if (!plain) parts.push(el('div', { class: 'small', style: 'margin-bottom:6px', text: '舊的設定值沒有保存，請按「重新產生」拿新的，再把捷徑裡的 token 換掉。' }), el('button', { class: 'btn', type: 'button', text: '重新產生', onclick: make }));
+  else {
+    const setting = quickFlag();
+    const row = (k, v, label) => el('div', { style: 'margin:8px 0' }, el('div', { class: 'sb' }, el('b', { class: 'small', text: k }), el('button', { class: 'btn', type: 'button', style: 'padding:6px 12px', text: label, onclick: async () => { try { await navigator.clipboard.writeText(v); toast('已複製，切到捷徑貼上'); } catch { toast('複製失敗，請長按選取'); } } })), el('div', { class: 'small', style: 'word-break:break-all;background:var(--soft);border-radius:8px;padding:6px 8px;font-family:ui-monospace,Menlo,monospace;margin-top:4px', text: v }));
     const test = el('button', { class: 'btn ghost', type: 'button', text: '測試連線', onclick: async () => {
       test.disabled = true;
       try {
-        const r = await fetch(url, { method: 'POST', headers: { apikey: cfg.anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ token: fresh, amount: '1', merchant: QUICK_TEST, card: '' }) });
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: plain, amount: '1', merchant: QUICK_TEST, card: '' }) });
         if (!r.ok) throw new Error('HTTP ' + r.status);
         await HanCloud.sb.from('quick_inbox').delete().eq('merchant', QUICK_TEST);
-        msg.style.color = 'var(--inc)'; msg.textContent = '連線成功，可以去設定捷徑了。';
+        msg.style.color = 'var(--inc)'; msg.textContent = '連線成功。';
       } catch (e) { msg.style.color = 'var(--exp)'; msg.textContent = '連線失敗：' + (e.message || e); }
       test.disabled = false;
     } });
+    const cards = S.accounts.filter(a => typeOf(a) === 'card');
+    const dsel = el('select', { class: 't', style: 'max-width:55%' }, el('option', { value: '', text: '自動判斷' }), ...cards.map(a => el('option', { value: a.id, text: a.name })));
+    dsel.value = S.settings.walletDefault || '';
+    dsel.onchange = async () => { try { await S.db.doc('settings/main').set({ ...S.settings, walletDefault: dsel.value || null }); toast('已儲存'); } catch { toast('儲存失敗'); } };
     parts.push(
-      el('div', { class: 'banner', style: 'margin:4px 0 8px', text: '下面的 token 等於讓捷徑替你記帳的鑰匙：只貼進自己的捷徑，不要傳給別人。離開這頁就不會再顯示。' }),
-      row('網址（URL）', url, true), row('標頭 apikey', cfg.anonKey || '', true), row('token', fresh, true),
-      quickSteps(true),
-      el('div', { class: 'flex' }, test, el('button', { class: 'x', type: 'button', text: '我設定好了', onclick: () => { S.quickFresh = null; renderQuick(); } })));
+      el('div', { class: 'sb' }, el('span', { class: 'small' }, el('span', { class: 'syncdot' }), setting ? '設定中：切去捷徑再回來，這頁會停在這裡' : `已啟用（${new Date(tok.created_at).toLocaleDateString('zh-TW')} 建立）`), el('div', {}, el('button', { class: 'x', type: 'button', text: '重新產生', onclick: make }), stop)),
+      el('details', { class: 'pnote', open: setting }, el('summary', {}, el('b', { text: '捷徑要貼的兩個值' })),
+        row('① 網址', url, '複製網址'), row('② token', plain, '複製 token'),
+        el('div', { class: 'small muted', text: '這兩個值只給你自己的捷徑用，不要傳給別人。外流了就按「重新產生」。' }),
+        el('div', { class: 'flex', style: 'margin-top:8px' }, test)),
+      quickSteps(setting),
+      el('div', { class: 'sb', style: 'margin-top:8px' }, el('span', { class: 'small', text: '沒帶卡名時記到' }), dsel),
+      setting ? el('button', { class: 'btn', type: 'button', style: 'margin-top:10px', text: '我設定好了', onclick: () => { quickFlag(false); renderQuick(); } }) : '');
   }
   const seen = (S.settings.walletSeen || []).filter(n => !(S.settings.walletMap || {})[n]);
   if (seen.length) {
@@ -2950,6 +2961,7 @@ async function renderQuick(fresh) {
   }
   parts.push(msg);
   put(box, ...parts);
+  if (quickFlag() && !renderQuick.jumped) { renderQuick.jumped = true; const c = $('#quickCard'); c.open = true; setTimeout(() => c.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120); }
 }
 
 // ===== 開始設定（一步一步輸入收入、固定支出、帳戶、預算，每一步都可以略過）=====
@@ -3521,6 +3533,7 @@ async function boot(sess) {
     setTimeout(autoPostFixed, 1500);
     autoLinkCards();
     setTimeout(pullQuickInbox, 1200);
+    if (quickFlag() && !S.quickJumped) { S.quickJumped = true; if (location.hash !== '#me') { history.replaceState(null, '', '#me'); route(); } }
   }, () => status('帳戶資料讀不到。'));
   db.doc('settings/main').onSnapshot(snap => { if (snap.exists) S.settings = { ...S.settings, ...snap.data() }; render(); }, () => {});
   db.doc('settings/checkin').onSnapshot(snap => { S.checkin = snap.exists ? snap.data() : {}; if (view === 'home') renderCheck(); }, () => { S.checkin = {}; });
